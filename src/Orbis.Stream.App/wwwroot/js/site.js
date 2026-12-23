@@ -1356,3 +1356,25 @@ for (const block of document.querySelectorAll("[data-youtube-preflight]")) {
   form.addEventListener("change", update);
   update();
 }
+
+// Small screens use the same sidebar for secondary actions and language selection.
+const mobileMenu = document.querySelector("[data-mobile-menu]");
+if (mobileMenu) {
+  const shell = document.querySelector(".shell");
+  const small = matchMedia("(max-width: 800px)");
+  const drawer = open => {
+    shell.classList.toggle("drawer-open", open);
+    shell.querySelector(".content").inert = open;
+    mobileMenu.setAttribute("aria-expanded", String(open));
+    if (small.matches) (open ? sidebarButton : mobileMenu).focus();
+  };
+  mobileMenu.addEventListener("click", () => drawer(!shell.classList.contains("drawer-open")));
+  shell.querySelector(".drawer-dismiss").addEventListener("click", () => drawer(false));
+  sidebarButton.addEventListener("click", event => {
+    if (small.matches) { event.stopImmediatePropagation(); drawer(false); }
+  }, true);
+  small.addEventListener("change", () => drawer(false));
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && shell.classList.contains("drawer-open")) drawer(false);
+  });
+}

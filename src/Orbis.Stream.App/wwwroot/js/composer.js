@@ -25,6 +25,7 @@
   const isOverlay = item => item.kind === Kind.Overlay;
   // An overlay the live wizard opened with its layout: as free as any other, and named for where
   // it came from, so a frame moved by mistake is recognised as the layout's in the list of layers.
+  const locked = item => item.locked ?? fromLayout(item);
   const fromLayout = item => isOverlay(item) && item.fromLayout === true && !layoutMode;
   // A screen never has a sound. A camera opened as video=… has none of its own either: its sound
   // is a microphone linked to it (item.mic), which goes on air in the same dshow input as the
@@ -435,6 +436,7 @@
     const index = scene.items.findIndex(item => item.uid === uid);
     if (index < 0) return;
     const item = scene.items[index];
+    if (locked(item)) return;
     tiles.get(uid)?.remove();
     tiles.delete(uid);
     if (selected === uid) selected = null;
@@ -459,7 +461,7 @@
 
   const fill = uid => {
     const item = scene.items.find(entry => entry.uid === uid);
-    if (!item || !hasPicture(item.kind)) return;
+    if (!item || locked(item) || !hasPicture(item.kind)) return;
     // A slot has no shape of its own: filling it is the whole frame.
     Object.assign(item, isSlot(item) ? { x: 0, y: 0, w: scene.width, h: scene.height } : fitted(aspectOf(item)));
     item.autoSized = false;
@@ -835,12 +837,19 @@
         }, item.audio));
       }
       if (hasPicture(item.kind)) {
+        actions.append(layerButton(locked(item) ? "\uE72E" : "\uE785", word("lock"), () => {
+          item.locked = !locked(item);
+          select(item.uid);
+          render();
+        }, locked(item)));
+      }
+      if (hasPicture(item.kind) && !locked(item)) {
         actions.append(
           layerButton("\uE70E", word("up"), () => moveInStack(item.uid, 1)),
           layerButton("\uE70D", word("down"), () => moveInStack(item.uid, -1)),
           layerButton("\uE740", word("fill"), () => fill(item.uid)));
       }
-      actions.append(layerButton("\uE711", word("remove"), () => removeItem(item.uid)));
+      if (!locked(item)) actions.append(layerButton("\uE711", word("remove"), () => removeItem(item.uid)));
 
       row.append(isSlot(item) ? glyphIcon(slotGlyph) : iconOf(item.kind), text, actions);
       row.addEventListener("click", () => select(item.uid));
@@ -924,6 +933,7 @@
       const tile = tileOf(item);
       placeTile(tile, item);
       tile.classList.toggle("is-selected", item.uid === selected);
+      tile.classList.toggle("is-locked", locked(item));
       stage.append(tile);
     }
 
@@ -978,6 +988,7 @@
     select(item.uid);
     stage.focus({ preventScroll: true });
 
+    if (locked(item)) return;
     const corner = event.target.dataset?.corner || null;
     const origin = { x: event.clientX, y: event.clientY };
     const from = { x: item.x, y: item.y, w: item.w, h: item.h };
@@ -1054,7 +1065,7 @@
 
   stage.addEventListener("keydown", event => {
     const item = scene.items.find(entry => entry.uid === selected);
-    if (!item) return;
+    if (!item || locked(item)) return;
 
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();

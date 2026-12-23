@@ -427,3 +427,34 @@ public sealed record PlaylistDetails(
 {
     public bool IsScene => SceneName is not null;
 }
+
+/// <summary>Request to record a composed canvas locally to disk instead of streaming it.</summary>
+public sealed record StartRecordingRequest(
+    string? Name,
+    int Width,
+    int Height,
+    double? FrameRate,
+    string? OutputFolder,
+    string? FileName,
+    IReadOnlyList<SceneItemRequest>? Items);
+
+/// <summary>Current state of local recording, active or idle.</summary>
+public sealed record RecordingSnapshot(
+    bool IsRecording,
+    string? OutputPath,
+    string? OutputFolder,
+    string DefaultOutputFolder,
+    string? Name,
+    int Width,
+    int Height,
+    double FrameRate,
+    long ElapsedMilliseconds,
+    long FileSizeBytes,
+    string? LastSavedPath,
+    string? LastError);
+
+/// <summary>Response envelope paired with the updated recording snapshot.</summary>
+public sealed record RecordingActionResponse(
+    string Response,
+    string Message,
+    RecordingSnapshot Recording);

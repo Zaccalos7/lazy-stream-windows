@@ -66,6 +66,8 @@ public sealed class LiveOutput : IAsyncDisposable
         return new LiveOutput(outputUrl, profile.WithTransport(transport), locator, logger);
     }
 
+    internal LiveEncoderPool? Encoders { get; set; }
+
     public string OutputUrl { get; }
 
     private int _broadcastVerified;

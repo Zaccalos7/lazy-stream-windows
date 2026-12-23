@@ -110,6 +110,16 @@ public sealed record FfmpegCompositionRequest(
     /// <summary>Whether the canvas carries a sound track whatever is heard on it (see <see cref="FfmpegStreamRequest.AlwaysSound"/>).</summary>
     bool AlwaysSound = false);
 
+/// <summary>Everything needed to record a composed canvas to a local MP4 file.</summary>
+public sealed record FfmpegRecordingRequest(
+    IReadOnlyList<FfmpegCompositionItem> Items,
+    string OutputPath,
+    int CanvasWidth,
+    int CanvasHeight,
+    double FrameRate,
+    string? VideoEncoder = null,
+    TimeSpan? Duration = null);
+
 /// <summary>
 /// Translates the <c>FFmpegFrameRecorder</c> configuration of <c>StreamService</c> into the
 /// equivalent ffmpeg command line. The Java version decoded every frame in Java and re-encoded
@@ -303,6 +313,111 @@ public static class FfmpegCommandBuilder
     }
 
     /// <summary>
+    /// Builds the ffmpeg command line to record a composed canvas to a local MP4 file.
+    /// Leaves stdin open (no <c>-nostdin</c>) so writing <c>q</c> closes the container cleanly.
+    /// </summary>
+    public static IReadOnlyList<string> BuildRecording(FfmpegRecordingRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (string.IsNullOrWhiteSpace(request.OutputPath))
+        {
+            throw new ArgumentException("A recording needs an output path", nameof(request));
+        }
+
+        var items = request.Items ?? throw new ArgumentNullException(nameof(request));
+        var pictures = items
+            .Select((item, index) => (item, index))
+            .Where(entry => entry.item.Kind.HasPicture())
+            .ToList();
+
+        if (pictures.Count == 0)
+        {
+            throw new ArgumentException(
+                "A composition needs at least one source with a picture", nameof(request));
+        }
+
+        var canvasWidth = Even(request.CanvasWidth);
+        var canvasHeight = Even(request.CanvasHeight);
+        if (canvasWidth <= 0 || canvasHeight <= 0)
+        {
+            throw new ArgumentException("The canvas has no usable size", nameof(request));
+        }
+
+        var frameRate = request.FrameRate > 0 ? request.FrameRate : 30d;
+        var movingInputs = pictures.Count(p => !p.item.Kind.IsOverlay() || p.item.Overlay is { Loop: true });
+        var threads = FfmpegThreads.For(
+            Environment.ProcessorCount,
+            1,
+            movingInputs,
+            new MediaOutput(canvasWidth, canvasHeight, frameRate));
+
+        var filterThreads = threads.Filters.ToString(CultureInfo.InvariantCulture);
+        List<string> arguments =
+        [
+            "-hide_banner", "-y", "-loglevel", "error",
+            "-filter_threads", filterThreads, "-filter_complex_threads", filterThreads,
+            "-progress", "pipe:1", "-stats_period", "0.5", "-nostats"
+        ];
+
+        foreach (var item in items)
+        {
+            if (item.Kind.HasPicture())
+            {
+                var decoder = item.Kind.IsOverlay() && item.Overlay is not { Loop: true } ? 1 : threads.Decoder;
+                arguments.AddRange(["-threads:v", decoder.ToString(CultureInfo.InvariantCulture)]);
+            }
+
+            AppendInput(arguments, item, TimeSpan.Zero, frameRate, paced: true);
+        }
+
+        var duration = request.Duration is { } length && length > TimeSpan.Zero ? length : (TimeSpan?)null;
+        var graph = BuildFilterGraph(pictures, canvasWidth, canvasHeight, frameRate, paced: true, duration, overlayFormat: "yuv420");
+        var hasAudio = HasAudioMix(items);
+
+        arguments.Add("-filter_complex");
+        arguments.Add(Combine(graph, BuildAudioMix(items)));
+
+        arguments.Add("-map");
+        arguments.Add($"[{VideoLabel}]");
+        if (hasAudio)
+        {
+            arguments.Add("-map");
+            arguments.Add($"[{AudioLabel}]");
+        }
+
+        arguments.AddRange(RecordingVideoEncoder(request.VideoEncoder, threads.Encoder));
+        arguments.AddRange(["-pix_fmt", "yuv420p", "-r", Number(frameRate), "-fps_mode", "cfr"]);
+
+        if (hasAudio)
+        {
+            arguments.AddRange(["-c:a", "aac", "-b:a", "192000", "-ar", "48000"]);
+        }
+
+        if (duration is { } outputDuration)
+        {
+            arguments.Add("-t");
+            arguments.Add(Seconds(outputDuration));
+        }
+
+        arguments.AddRange(["-f", "mp4", request.OutputPath]);
+        return arguments;
+    }
+
+    private static string[] RecordingVideoEncoder(string? videoEncoder, int encoderThreads)
+    {
+        var encoder = string.IsNullOrWhiteSpace(videoEncoder) ? "libx264" : videoEncoder.Trim();
+        return encoder.ToLowerInvariant() switch
+        {
+            "libx264" => ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-threads:v", encoderThreads.ToString(CultureInfo.InvariantCulture)],
+            "h264_nvenc" => ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "21", "-b:v", "0"],
+            "h264_qsv" => ["-c:v", "h264_qsv", "-preset", "veryfast", "-global_quality", "21"],
+            "h264_amf" => ["-c:v", "h264_amf", "-quality", "balanced", "-rc", "cqp", "-qp_i", "20", "-qp_p", "22"],
+            _ => ["-c:v", encoder]
+        };
+    }
+
+    /// <summary>
     /// The canvas command: every source is its own input, the pictures are scaled into the
     /// rectangle they were dropped on and laid over each other, and the result is a single video
     /// and a single audio stream. This is what the previous version had no way to express: it had
@@ -472,6 +587,111 @@ public static class FfmpegCommandBuilder
         }
 
         return arguments;
+    }
+
+    /// <summary>
+    /// Builds the ffmpeg command line to record a composed canvas to a local MP4 file.
+    /// Leaves stdin open (no <c>-nostdin</c>) so writing <c>q</c> closes the container cleanly.
+    /// </summary>
+    public static IReadOnlyList<string> BuildRecording(FfmpegRecordingRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (string.IsNullOrWhiteSpace(request.OutputPath))
+        {
+            throw new ArgumentException("A recording needs an output path", nameof(request));
+        }
+
+        var items = request.Items ?? throw new ArgumentNullException(nameof(request));
+        var pictures = items
+            .Select((item, index) => (item, index))
+            .Where(entry => entry.item.Kind.HasPicture())
+            .ToList();
+
+        if (pictures.Count == 0)
+        {
+            throw new ArgumentException(
+                "A composition needs at least one source with a picture", nameof(request));
+        }
+
+        var canvasWidth = Even(request.CanvasWidth);
+        var canvasHeight = Even(request.CanvasHeight);
+        if (canvasWidth <= 0 || canvasHeight <= 0)
+        {
+            throw new ArgumentException("The canvas has no usable size", nameof(request));
+        }
+
+        var frameRate = request.FrameRate > 0 ? request.FrameRate : 30d;
+        var movingInputs = pictures.Count(p => !p.item.Kind.IsOverlay() || p.item.Overlay is { Loop: true });
+        var threads = FfmpegThreads.For(
+            Environment.ProcessorCount,
+            1,
+            movingInputs,
+            new MediaOutput(canvasWidth, canvasHeight, frameRate));
+
+        var filterThreads = threads.Filters.ToString(CultureInfo.InvariantCulture);
+        List<string> arguments =
+        [
+            "-hide_banner", "-y", "-loglevel", "error",
+            "-filter_threads", filterThreads, "-filter_complex_threads", filterThreads,
+            "-progress", "pipe:1", "-stats_period", "0.5", "-nostats"
+        ];
+
+        foreach (var item in items)
+        {
+            if (item.Kind.HasPicture())
+            {
+                var decoder = item.Kind.IsOverlay() && item.Overlay is not { Loop: true } ? 1 : threads.Decoder;
+                arguments.AddRange(["-threads:v", decoder.ToString(CultureInfo.InvariantCulture)]);
+            }
+
+            AppendInput(arguments, item, TimeSpan.Zero, frameRate, paced: true);
+        }
+
+        var duration = request.Duration is { } length && length > TimeSpan.Zero ? length : (TimeSpan?)null;
+        var graph = BuildFilterGraph(pictures, canvasWidth, canvasHeight, frameRate, paced: true, duration, overlayFormat: "yuv420");
+        var hasAudio = HasAudioMix(items);
+
+        arguments.Add("-filter_complex");
+        arguments.Add(Combine(graph, BuildAudioMix(items)));
+
+        arguments.Add("-map");
+        arguments.Add($"[{VideoLabel}]");
+        if (hasAudio)
+        {
+            arguments.Add("-map");
+            arguments.Add($"[{AudioLabel}]");
+        }
+
+        arguments.AddRange(RecordingVideoEncoder(request.VideoEncoder, threads.Encoder));
+        arguments.AddRange(["-pix_fmt", "yuv420p", "-r", Number(frameRate), "-fps_mode", "cfr"]);
+
+        if (hasAudio)
+        {
+            arguments.AddRange(["-c:a", "aac", "-b:a", "192000", "-ar", "48000"]);
+        }
+
+        if (duration is { } outputDuration)
+        {
+            arguments.Add("-t");
+            arguments.Add(Seconds(outputDuration));
+        }
+
+        arguments.AddRange(["-f", "mp4", request.OutputPath]);
+        return arguments;
+    }
+
+    private static string[] RecordingVideoEncoder(string? videoEncoder, int encoderThreads)
+    {
+        var encoder = string.IsNullOrWhiteSpace(videoEncoder) ? "libx264" : videoEncoder.Trim();
+        return encoder.ToLowerInvariant() switch
+        {
+            "libx264" => ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-threads:v", encoderThreads.ToString(CultureInfo.InvariantCulture)],
+            "h264_nvenc" => ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "21", "-b:v", "0"],
+            "h264_qsv" => ["-c:v", "h264_qsv", "-preset", "veryfast", "-global_quality", "21"],
+            "h264_amf" => ["-c:v", "h264_amf", "-quality", "balanced", "-rc", "cqp", "-qp_i", "20", "-qp_p", "22"],
+            _ => ["-c:v", encoder]
+        };
     }
 
     /// <summary>The preview filter of a live that goes out at this size: bounded on its width, or on its height when it stands up.</summary>

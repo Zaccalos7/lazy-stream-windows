@@ -105,6 +105,7 @@ public static class OrbisServiceCollectionExtensions
         services.AddSingleton<OverlayLibrary>();
         services.AddSingleton<SceneButtonService>();
         services.AddSingleton<SceneService>();
+        services.AddSingleton<RecordingService>();
 
         services.AddSingleton<DatabaseBootstrapper>();
         services.AddHostedService(provider => provider.GetRequiredService<DatabaseBootstrapper>());

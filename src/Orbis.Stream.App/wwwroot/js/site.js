@@ -1023,7 +1023,7 @@ window.orbisPickVideo = field => {
 };
 
 document.addEventListener("click", event => {
-  const browseFolderBtn = event.target.closest?.("[data-playlist-browse-folder]");
+  const browseFolderBtn = event.target.closest?.("[data-playlist-browse-folder], [data-browse-folder]");
   if (browseFolderBtn && window.chrome?.webview) {
     const field = browseFolderBtn.parentElement?.querySelector("[data-drop-path]") || browseFolderBtn.closest(".field")?.querySelector("input");
     if (field) {
@@ -1046,7 +1046,12 @@ window.chrome?.webview?.addEventListener("message", event => {
 
   try {
     const payload = JSON.parse(event.data);
-    if (payload.type === "browseFolder" && payload.path) {
+    if (payload.type === "browseFolder") {
+      if (!payload.path) {
+        dropTarget = null;
+        dropZone = null;
+        return;
+      }
       path = payload.path;
     } else {
       return; // Ignore other JSON messages we don't handle here

@@ -15,6 +15,7 @@
   if (!root) return;
 
   const layoutMode = root.dataset.mode === "layout";
+  const recordMode = root.dataset.mode === "record";
 
   // The kinds as the API numbers them (Orbis.Stream.Core.Domain.SourceKind).
   const Kind = { File: 0, Screen: 1, Camera: 2, Microphone: 3, Overlay: 4 };
@@ -1971,9 +1972,24 @@
     await Promise.all([...probes.values()]);
     setBusy(false);
     fitResolution();
+    if (recordMode) {
+      if (contents().every(isSlot) && (slots().length > 0 || overlays().length === 0)) {
+        notify("error", word("needs-picture"));
+        return;
+      }
+      root.dispatchEvent(new CustomEvent("orbis:record-request", {
+        bubbles: true,
+        detail: { scene: requestOf() }
+      }));
+      return;
+    }
     if ((dirty || scene.pkid === null) && !(await save())) return;
     document.querySelector("[data-composer-start-pkid]").value = String(scene.pkid);
     startForm?.requestSubmit();
+  });
+
+  root.addEventListener("orbis:record-busy", event => {
+    setBusy(Boolean(event.detail?.busy));
   });
 
   deleteButton?.addEventListener("click", () => {
@@ -1997,7 +2013,7 @@
   });
 
   window.addEventListener("beforeunload", event => {
-    if (!dirty || scene.items.length === 0) return;
+    if (recordMode || !dirty || scene.items.length === 0) return;
     event.preventDefault();
     event.returnValue = "";
   });

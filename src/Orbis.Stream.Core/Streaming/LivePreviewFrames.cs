@@ -242,7 +242,17 @@ public sealed class LivePreviewFrames
         frame.Length >= 4 && frame[0] == 0xFF && frame[1] == StartOfImage
         && frame[2..].IndexOf((ReadOnlySpan<byte>)[0xFF, EndOfImage]) == frame.Length - 4;
 
-    private static void Discard(string path)
+    // A group owns its JPEG independently of the first channel. Reconfiguring or
+    // forgetting that channel must not remove or overwrite another live's preview.
+    internal string NewEncoderPath()
+    {
+        Directory.CreateDirectory(_directory);
+        return Path.Combine(_directory, $"encoder-{Guid.NewGuid():N}.jpg");
+    }
+
+    internal void UseEncoderFrame(int videoPkid, string path) => _slots[videoPkid] = new Slot(path);
+
+    internal static void Discard(string path)
     {
         try
         {

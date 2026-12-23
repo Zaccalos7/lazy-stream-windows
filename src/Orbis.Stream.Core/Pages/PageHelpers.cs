@@ -21,9 +21,10 @@ public sealed record PagerModel(int Current, int Total, Func<int, string> Href)
 /// <summary>
 /// The scene composer: the scene it opens on, if any (after a refused start), and what it edits.
 /// A <see cref="Layout"/> composer draws the empty slots of a layout and saves them for later; the
-/// one of the live wizard fills the slots of a layout with sources and starts the live from them.
+/// one of the live wizard fills the slots of a layout with sources and starts the live from them;
+/// <see cref="Record"/> composes the same scene to record it locally to disk.
 /// </summary>
-public sealed record SceneComposerModel(long? Scene, bool Layout = false);
+public sealed record SceneComposerModel(long? Scene, bool Layout = false, bool Record = false);
 
 public static class LiveStatusView
 {

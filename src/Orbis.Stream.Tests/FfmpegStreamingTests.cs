@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Orbis.Stream.Core.Data;
 using Orbis.Stream.Core.Domain;
 using Orbis.Stream.Core.Services;
@@ -155,6 +156,80 @@ public sealed class FfmpegStreamingTests : IAsyncLifetime
             Assert.Equal((320, 180, 30d), (output.Width, output.Height, output.FrameRate));
             Assert.InRange(output.DurationSeconds, 3.8, 4.3);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CompatiblePlatformsShareAnEncoderAndCanStopIndependently(bool scene)
+    {
+        var ffmpeg = Tool("ffmpeg");
+        var ffprobe = Tool("ffprobe");
+        if (ffmpeg is null || ffprobe is null) return;
+        var locator = new FfmpegToolLocator(ffmpeg, ffprobe);
+        var clip = Path.Combine(_host.DataDirectory, "shared.mp4");
+        await RunAsync(ffmpeg, "-y -f lavfi -i testsrc2=size=320x180:rate=30 -f lavfi -i sine=frequency=440 "
+            + "-t 10 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -c:a aac " + Quote(clip));
+
+        var frames = _host.Services.GetRequiredService<LivePreviewFrames>();
+        var pool = new LiveEncoderPool(frames);
+        var probe = _host.Services.GetRequiredService<FfmpegProbe>();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+        var token = timeout.Token;
+        var media = await probe.ProbeAsync(clip, token);
+        var logger = NullLogger.Instance;
+        var setting = new VideoSettingEntity
+        {
+            VideoWidth = 320, VideoHeight = 180, VideoCodecName = "libx264", VideoCodec = 27,
+            PixelFormat = 0, VideoBitrate = 500_000, VideoFormat = "flv", GopSize = 2,
+            AudioSetting = new AudioSettingEntity { AudioCodec = 86018, AudioBitrate = 64000 }
+        };
+
+        LiveOutput Destination(string file, StreamPlatformProfile profile)
+        {
+            var output = LiveOutput.For(Path.Combine(_host.DataDirectory, file), locator, logger, profile: profile)!;
+            output.Encoders = pool;
+            return output;
+        }
+
+        FfmpegStreamingSession Start(int id, LiveOutput output) => scene
+            ? FfmpegStreamingSession.StartComposition(locator, id,
+                [new(SourceKind.File, clip, 0, 0, 320, 180, true), new(SourceKind.File, clip, 20, 20, 80, 46, false)],
+                output.OutputUrl, setting, 320, 180, 30, logger, duration: TimeSpan.FromSeconds(10),
+                previewPath: frames.PathOf(id), output: output, concurrentLives: id)
+            : FfmpegStreamingSession.Start(locator, id, clip, output.OutputUrl, setting, media, logger,
+                previewPath: frames.PathOf(id), output: output, concurrentLives: id);
+
+        await using var youtube = Destination("youtube.flv", StreamPlatformProfile.YouTube);
+        await using var facebook = Destination("facebook.flv", StreamPlatformProfile.Facebook);
+        await using var first = Start(1, youtube);
+        while (frames.Latest(1) is null || first.ContinuationMilliseconds < 300) await Task.Delay(20, token);
+        await using var second = Start(2, facebook);
+        Assert.Equal(first.EncoderId, second.EncoderId);
+        Assert.NotNull(frames.Latest(2));
+        if (scene) await first.HandOverAsync().WaitAsync(token);
+        else await first.StopAsync().WaitAsync(token);
+        await first.DisposeAsync();
+        frames.Forget(1);
+        Assert.NotNull(frames.Latest(2));
+        Assert.Null(frames.Latest(1));
+
+        setting.VideoBitrate = 750_000;
+        await using (var different = Destination("different.flv", StreamPlatformProfile.YouTube))
+        await using (var third = Start(3, different))
+        {
+            Assert.NotEqual(second.EncoderId, third.EncoderId);
+            await third.StopAsync();
+        }
+
+        Assert.Equal(0, await second.WaitForExitAsync(token));
+        await facebook.CompleteAsync(token);
+        Assert.True(second.IsOnAir);
+        var received = await probe.ProbeAsync(facebook.OutputUrl, token);
+        Assert.InRange(received.DurationSeconds, 9.8, 10.3);
+        Assert.True(received.HasAudio);
+        await second.DisposeAsync();
+        Assert.Empty(Directory.GetFiles(Path.Combine(_host.DataDirectory, "preview"), "encoder-*.jpg"));
     }
 
     private async Task<VideoStatus> WaitForFinalStatusAsync()

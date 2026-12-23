@@ -1,4 +1,5 @@
 @inject Orbis.Stream.Core.Services.LiveChangeNotifier Changes
+@inject Orbis.Stream.Core.Services.RecordingService Recording
 @{
     var path = Context.Request.Path.Value ?? string.Empty;
     string? Current(params string[] pages) =>
@@ -54,6 +55,7 @@
             </a>
             <a href="/orbis/mainMenu" aria-current="@Current("mainMenu")"><i class="icon">&#xE80F;</i><span>@T["dashboard"]</span></a>
             <a href="/orbis/mainLiveMenu" aria-current="@Current("mainLiveMenu", "mainLive", "countdown", "mainLiveHistory")"><i class="icon">&#xE714;</i><span>Live</span></a>
+            <a href="/orbis/mainRecord" aria-current="@Current("mainRecord")"><i class="icon">&#xE7C8;</i><span>@T["record"]</span>@if (Recording.IsRecording) { <span class="nav-record-dot" aria-hidden="true"></span> }</a>
             <a href="/orbis/mainPreview" aria-current="@Current("mainPreview")"><i class="icon">&#xE7F4;</i><span>@T["livePreviewTitle"]</span></a>
             <a href="/orbis/mainLayoutList" aria-current="@Current("mainLayoutList", "mainLayout")"><i class="icon">&#xE8B9;</i><span>@T["layouts"]</span></a>
             <a href="/orbis/mainTaskManager" aria-current="@Current("mainTaskManager")"><i class="icon">&#xE9D9;</i><span>@T["taskManager"]</span></a>

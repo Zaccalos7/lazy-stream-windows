@@ -222,12 +222,10 @@ public partial class MainWindow : Window
         try
         {
             var dialog = new OpenFolderDialog();
-            if (dialog.ShowDialog(this) == true)
-            {
-                // Serialized rather than written by hand, so whatever the path holds the page reads JSON.
-                Browser.CoreWebView2.PostWebMessageAsString(
-                    JsonSerializer.Serialize(new { type = "browseFolder", path = dialog.FolderName }));
-            }
+            var picked = dialog.ShowDialog(this) == true ? dialog.FolderName : null;
+            // Serialized rather than written by hand, so whatever the path holds the page reads JSON.
+            Browser.CoreWebView2.PostWebMessageAsString(
+                JsonSerializer.Serialize(new { type = "browseFolder", path = picked }));
         }
         finally
         {

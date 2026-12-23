@@ -46,8 +46,51 @@ public static class OrbisEndpoints
         MapPreview(app);
         MapScene(app);
         MapSceneButtons(app);
+        MapRecording(app);
         MapUpdates(app);
         return app;
+    }
+
+    /// <summary>
+    /// Local MP4 recording of a composed canvas, without any streaming channel or profile.
+    /// </summary>
+    private static void MapRecording(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/recording");
+
+        group.MapGet("/status", (HttpContext context, RecordingService service) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(service.Snapshot());
+        });
+
+        group.MapPost("/start", async (
+            StartRecordingRequest? request,
+            RecordingService service,
+            Localizer localizer,
+            CancellationToken cancellationToken) =>
+        {
+            if (request is null)
+            {
+                throw new RequestValidationException(new Dictionary<string, string>
+                {
+                    ["body"] = localizer.PrintMessage("input.not.valid")
+                });
+            }
+
+            var (response, snapshot) = await service.StartAsync(request, cancellationToken).ConfigureAwait(false);
+            return Results.Json(
+                new RecordingActionResponse(response.Body.Response, response.Body.Message, snapshot),
+                statusCode: response.StatusCode);
+        });
+
+        group.MapPost("/stop", async (RecordingService service) =>
+        {
+            var (response, snapshot) = await service.StopAsync().ConfigureAwait(false);
+            return Results.Json(
+                new RecordingActionResponse(response.Body.Response, response.Body.Message, snapshot),
+                statusCode: response.StatusCode);
+        });
     }
 
     /// <summary>

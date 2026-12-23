@@ -79,6 +79,7 @@ public sealed class TestHostRunner : IAsyncDisposable
             // What the shell does on exit (App.ShutdownHostAsync): a live a test left on air - one
             // that failed half way - is stopped with the host. A picture of the scene deck has no
             // end of its own, and its ffmpeg would otherwise outlive the test run.
+            await _host.Services.GetRequiredService<RecordingService>().StopAsync();
             await _host.Services.GetRequiredService<StreamingSessionRegistry>().StopAllAsync();
             _host.Services.GetRequiredService<StreamingService>().Shutdown();
 

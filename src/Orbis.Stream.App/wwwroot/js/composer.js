@@ -1454,6 +1454,33 @@
     drawLibrary();
   };
 
+  // The library scrolls independently of the canvas. Release offscreen decoders
+  // even when a wizard closes and keeps its DOM for the next opening.
+  const releaseThumbnail = picture => {
+    if (!picture.hasAttribute("src")) return;
+    picture.removeAttribute("src");
+    if (picture instanceof HTMLVideoElement) picture.load();
+  };
+
+  const thumbnails = new IntersectionObserver(changes => {
+    for (const { target, isIntersecting } of changes) {
+      if (!target.isConnected) continue;
+      if (!isIntersecting) {
+        releaseThumbnail(target);
+      } else if (!target.hasAttribute("src")) {
+        target.src = target.dataset.thumbnail;
+        if (target instanceof HTMLVideoElement && target.closest(".composer-overlay")?.matches(":hover")) {
+          target.play().catch(() => {});
+        }
+      }
+    }
+  });
+
+  const clearThumbnails = () => {
+    thumbnails.disconnect();
+    libraryBox.querySelectorAll("[data-thumbnail]").forEach(releaseThumbnail);
+  };
+
   // One entry: the picture on a checkerboard, so what is clear in it reads as clear, and its name.
   // A video plays while the pointer is on it. A click lays it on the canvas, a drag lays it where
   // it is let go.
@@ -1473,21 +1500,27 @@
       Object.assign(picture, { muted: true, loop: true, playsInline: true, preload: "auto" });
       picture.addEventListener("loadedmetadata", () => Object.assign(entry, { width: picture.videoWidth, height: picture.videoHeight }));
       picture.addEventListener("error", () => {
+        if (!picture.isConnected || !picture.hasAttribute("src")) return;
+        thumbnails.unobserve(picture);
         const still = document.createElement("img");
         still.alt = "";
         still.draggable = false;
         still.addEventListener("load", () => Object.assign(entry, { width: still.naturalWidth, height: still.naturalHeight }));
-        still.src = entry.still;
+        still.dataset.thumbnail = entry.still;
         picture.replaceWith(still);
+        thumbnails.observe(still);
       }, { once: true });
-      card.addEventListener("pointerenter", () => picture.play?.().catch(() => {}));
+      card.addEventListener("pointerenter", () => {
+        if (picture.isConnected && picture.hasAttribute("src")) picture.play().catch(() => {});
+      });
       card.addEventListener("pointerleave", () => picture.pause?.());
     } else {
       picture.alt = "";
       picture.addEventListener("load", () => Object.assign(entry, { width: picture.naturalWidth, height: picture.naturalHeight }));
     }
-    picture.src = entry.url;
+    picture.dataset.thumbnail = entry.url;
     frame.append(picture);
+    thumbnails.observe(picture);
 
     const name = document.createElement("span");
     name.className = "composer-overlay-name truncate";
@@ -1522,6 +1555,7 @@
   const drawLibrary = () => {
     if (!libraryBox) return;
     delete libraryBox.dataset.state;
+    clearThumbnails();
     libraryBox.replaceChildren(...library.map(libraryEntry));
     if (uploading > 0) {
       const busy = document.createElement("div");
@@ -1549,6 +1583,7 @@
     } catch {
       library = [];
       libraryBox.dataset.state = "failed";
+      clearThumbnails();
       libraryBox.replaceChildren(captionOf(word("overlay-failed")));
     }
   };

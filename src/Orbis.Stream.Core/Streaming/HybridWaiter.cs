@@ -5,28 +5,13 @@ using Microsoft.Win32.SafeHandles;
 namespace Orbis.Stream.Core.Streaming;
 
 /// <summary>
-/// The pacing of the Java frame loop, as it was written there:
-/// <code>
-/// long differenceNanos = targetTimeNanos - currentTimeNanos;
-/// if (differenceNanos > TWO_MILLISECONDS) LockSupport.parkNanos(differenceNanos - ONE_MILLISECONDS);
-/// while (System.nanoTime() &lt; targetTimeNanos) Thread.onSpinWait();
-/// </code>
-/// The thread sleeps through the difference less one millisecond and spins through the last one,
-/// so it is already awake when the frame is due instead of waking up after it.
-/// <para>What .NET changes is the sleep. <c>parkNanos</c> wakes about when it is told to on Linux;
-/// a sleep on Windows lasts up to a tick of the system timer, 15.6 ms. So on Windows the park is a
-/// high resolution waitable timer (Windows 10 1803 and later), which wakes within a fraction of a
-/// millisecond and changes nothing for the rest of the system; where there is none, a plain sleep
-/// with the system timer at one millisecond. Either way the sleeper is measured once, and how late
-/// it wakes is taken off the park, so the spin really starts a millisecond before the frame.</para>
+/// Sleeps until just before a packet is due, then spins for the remaining fraction
+/// of a millisecond. Windows uses a high resolution waitable timer when available.
 /// </summary>
 public sealed class HybridWaiter : IDisposable
 {
-    /// <summary>TWO_MILLISECONDS of Java: below it the wait is all spin.</summary>
-    private static readonly long TwoMilliseconds = Stopwatch.Frequency / 500;
-
-    /// <summary>ONE_MILLISECONDS of Java: the stretch that is always spun.</summary>
     private static readonly long OneMillisecond = Stopwatch.Frequency / 1000;
+    private static readonly long SpinMargin = Stopwatch.Frequency / 10_000;
 
     private readonly ISleeper _sleeper;
 
@@ -52,7 +37,7 @@ public sealed class HybridWaiter : IDisposable
 
     /// <summary>
     /// A waiter for the calling thread: the most precise sleeper this machine has, measured with a
-    /// few one millisecond parks. The worst of how late they woke is the margin from then on.
+    /// few one millisecond parks. A scheduling stall must not make every packet spin for milliseconds.
     /// </summary>
     public static HybridWaiter Create()
     {
@@ -78,20 +63,16 @@ public sealed class HybridWaiter : IDisposable
             return;
         }
 
-        if (difference > TwoMilliseconds)
+        var park = difference - SpinMargin - Math.Min(_overshoot, OneMillisecond);
+        if (park > 0)
         {
-            var park = difference - OneMillisecond - _overshoot;
-            if (park > 0)
-            {
-                _sleeper.Sleep(park, cancellationToken);
-            }
+            _sleeper.Sleep(park, cancellationToken);
         }
 
-        // Thread.onSpinWait(): SpinOnce with -1 spins and yields the core, and never turns into
-        // the Sleep(1) that would oversleep the very millisecond this loop is here for.
         var spinner = new SpinWait();
         while (Stopwatch.GetTimestamp() < target)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             spinner.SpinOnce(sleep1Threshold: -1);
         }
     }

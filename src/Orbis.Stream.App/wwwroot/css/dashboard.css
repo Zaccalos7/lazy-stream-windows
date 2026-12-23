@@ -28,7 +28,7 @@
   align-self: flex-start;
   margin-top: 2px;
   transition: all 150ms ease;
-  animation: elegant-pulse 3s infinite ease-in-out;
+  animation: elegant-pulse 3s ease-in-out;
 }
 .coffee-banner:hover {
   background: var(--control-hover);
@@ -47,7 +47,7 @@
   width: 50%; height: 100%;
   background: linear-gradient(90deg, transparent, rgba(255, 149, 0, 0.2), transparent);
   transform: skewX(-20deg);
-  animation: elegant-shine 3s infinite;
+  animation: elegant-shine 3s;
 }
 
 @keyframes elegant-pulse {

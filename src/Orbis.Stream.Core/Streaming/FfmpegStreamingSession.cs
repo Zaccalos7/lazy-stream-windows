@@ -78,12 +78,12 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         InputPath = inputPath;
         Probe = probe;
         Output = output;
-        _standardError = profile.Diagnostics
-            ? FfmpegProcessLog.ReadAsync(process.StandardError, logger, profile.Name, "encoder", outputUrl)
-            : ReadToEndAsync(process.StandardError);
-        _senderError = sender is null ? null : profile.Diagnostics
-            ? FfmpegProcessLog.ReadAsync(sender.StandardError, logger, profile.Name, "sender", outputUrl)
-            : ReadToEndAsync(sender.StandardError);
+        // Drain both streams for the whole broadcast, retaining only a bounded
+        // tail even on platforms without per-line diagnostics.
+        var diagnostics = profile.Diagnostics ? logger : null;
+        _standardError = FfmpegProcessLog.ReadAsync(process.StandardError, diagnostics, profile.Name, "encoder", outputUrl);
+        _senderError = sender is null ? null
+            : FfmpegProcessLog.ReadAsync(sender.StandardError, diagnostics, profile.Name, "sender", outputUrl);
 
         // Nothing else reads what ffmpeg writes on its standard output, and the pipe it writes
         // <c>-progress</c> into is small: a session that left it alone would block ffmpeg itself.
@@ -327,7 +327,8 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         StreamPlatformProfile? profile = null,
         LiveOutput? output = null,
         EncoderQuality? quality = null,
-        bool alwaysSound = false)
+        bool alwaysSound = false,
+        int concurrentLives = 1)
     {
         // The platform is read off the ingest; a caller may name it, which is how a relay is
         // exercised against a file on disk.
@@ -341,7 +342,7 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         var frame = profile.UniformFormat ? output?.Pin(profile.Orient(FfmpegCommandBuilder.FrameOfLive(setting, own))) : null;
         var arguments = FfmpegCommandBuilder.Build(
             new FfmpegStreamRequest(
-                inputPath, outputUrl, probe, setting, resumeFrom, previewPath, profile, quality, frame, BitrateOf(setting, output), alwaysSound));
+                inputPath, outputUrl, probe, setting, resumeFrom, previewPath, profile, quality, frame, BitrateOf(setting, output), alwaysSound), concurrentLives);
         var session = Launch(locator, videoPkid, inputPath, outputUrl, arguments, probe, frame ?? own, resumeFrom, profile, logger, output);
         session.Measure(setting, profile);
         return session;
@@ -369,7 +370,8 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         StreamPlatformProfile? profile = null,
         LiveOutput? output = null,
         EncoderQuality? quality = null,
-        bool alwaysSound = false)
+        bool alwaysSound = false,
+        int concurrentLives = 1)
     {
         profile ??= output?.Profile ?? StreamPlatformProfile.For(outputUrl);
 
@@ -386,7 +388,7 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         {
             var arguments = FfmpegCommandBuilder.BuildComposition(new FfmpegCompositionRequest(
                 webpInputs.Items, outputUrl, setting, canvasWidth, canvasHeight, canvasFrameRate, resumeFrom, duration, previewPath, profile, quality, frame,
-                BitrateOf(setting, output), alwaysSound));
+                BitrateOf(setting, output), alwaysSound), concurrentLives);
 
             var mediaOutput = frame ?? new MediaOutput(canvasWidth, canvasHeight, frameRate);
             var sound = FfmpegCommandBuilder.CarriesSound(items);
@@ -778,19 +780,6 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         }
         key = key[(key.LastIndexOf('/') + 1)..];
         return key.Length < 8 ? text : text.Replace(key, "****", StringComparison.Ordinal);
-    }
-
-    /// <summary>Drains a pipe of the process: a disposed process throws instead of ending the read.</summary>
-    private static async Task<string> ReadToEndAsync(StreamReader reader)
-    {
-        try
-        {
-            return await reader.ReadToEndAsync().ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException or IOException)
-        {
-            return string.Empty;
-        }
     }
 
     /// <summary>Stops the transcode, killing the whole ffmpeg process tree.</summary>

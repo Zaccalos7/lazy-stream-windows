@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Diagnostics;
 using System.Collections.Concurrent;
 using System.Globalization;
 using Orbis.Stream.Core.Configuration;
@@ -78,10 +80,11 @@ public sealed class LivePreviewFrames
         // well as the copy this holds, or the page would be answered with the frame of a live that is
         // over before ffmpeg has written anything at all.
         Discard(PendingPathOf(videoPkid));
-        Discard(FramePathOf(videoPkid));
+        var path = FramePathOf(videoPkid);
+        Discard(path);
 
-        _slots[videoPkid] = new Slot();
-        return FramePathOf(videoPkid);
+        _slots[videoPkid] = new Slot(path);
+        return path;
     }
 
     /// <summary>
@@ -94,13 +97,24 @@ public sealed class LivePreviewFrames
     /// taken at all, and the picture that was there is the one that stays - a page goes on with the
     /// last whole picture rather than without one.
     /// </summary>
-    public PreviewFrame? Latest(int videoPkid)
+    public PreviewFrame? Latest(int videoPkid) => Latest(videoPkid, polling: false);
+
+    private PreviewFrame? Latest(int videoPkid, bool polling)
     {
         if (!_slots.TryGetValue(videoPkid, out var slot)) return null;
 
         lock (slot.Gate)
         {
-            Refresh(slot, videoPkid);
+            // Concurrent long polls share one read per interval. A one-shot
+            // request still reads immediately, even after a recent write.
+            if (!polling || slot.LastPoll == 0 || Stopwatch.GetElapsedTime(slot.LastPoll) >= PollInterval)
+            {
+                slot.LastPoll = Stopwatch.GetTimestamp();
+                if (TryReadChanged(slot.Path, slot.Latest) is { } bytes)
+                {
+                    slot.Latest = new PreviewFrame(bytes, Interlocked.Increment(ref _version).ToString(CultureInfo.InvariantCulture));
+                }
+            }
             return slot.Latest;
         }
     }
@@ -124,7 +138,7 @@ public sealed class LivePreviewFrames
 
         while (true)
         {
-            var frame = Latest(videoPkid);
+            var frame = Latest(videoPkid, polling: wait > TimeSpan.Zero);
             if (frame is not null && !string.Equals(frame.Stamp, stamp, StringComparison.Ordinal))
             {
                 return frame;
@@ -162,22 +176,7 @@ public sealed class LivePreviewFrames
     /// happily writing thirty pictures a second - which is a preview frozen on one frame. The bytes
     /// themselves cannot lie like that: a picture that changed is a different picture.
     /// </summary>
-    private void Refresh(Slot slot, int videoPkid)
-    {
-        if (TryRead(FramePathOf(videoPkid)) is not { } frame)
-        {
-            return;
-        }
-
-        if (slot.Latest is { } held && held.Bytes.AsSpan().SequenceEqual(frame))
-        {
-            return;
-        }
-
-        slot.Latest = new PreviewFrame(frame, Interlocked.Increment(ref _version).ToString(CultureInfo.InvariantCulture));
-    }
-
-    private static byte[]? TryRead(string path)
+    private static byte[]? TryReadChanged(string path, PreviewFrame? previous)
     {
         for (var attempt = 0; attempt < Attempts; attempt++)
         {
@@ -190,10 +189,29 @@ public sealed class LivePreviewFrames
             {
                 // Every share mode, so ffmpeg can shorten the file and write the next picture into it
                 // while this reads the one before.
-                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                var frame = new byte[stream.Length];
-                stream.ReadExactly(frame);
-                return IsWholePicture(frame) ? frame : null;
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete, bufferSize: 1);
+                var length = stream.Length;
+                if (length is < 4 or > int.MaxValue) return null;
+
+                // Most polls see the same JPEG. Only a new, complete frame needs
+                // its own array, which readers can safely hold across later polls.
+                var buffer = ArrayPool<byte>.Shared.Rent((int)length);
+                try
+                {
+                    var frame = buffer.AsSpan(0, (int)length);
+                    stream.ReadExactly(frame);
+                    if (previous is not null && frame.SequenceEqual(previous.Bytes)) return null;
+                    return IsWholePicture(frame) ? frame.ToArray() : null;
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
+            }
+            catch (FileNotFoundException)
+            {
+                return null;
             }
             catch (IOException)
             {
@@ -220,24 +238,9 @@ public sealed class LivePreviewFrames
     /// a frame that does not end there is one that was caught being written: no end yet, or the end
     /// of the frame before it.
     /// </summary>
-    private static bool IsWholePicture(byte[] frame)
-    {
-        if (frame.Length < 4 || frame[0] != 0xFF || frame[1] != StartOfImage)
-        {
-            return false;
-        }
-
-        var end = frame.Length - 2;
-        for (var index = 2; index <= end; index++)
-        {
-            if (frame[index] == 0xFF && frame[index + 1] == EndOfImage)
-            {
-                return index == end;
-            }
-        }
-
-        return false;
-    }
+    private static bool IsWholePicture(ReadOnlySpan<byte> frame) =>
+        frame.Length >= 4 && frame[0] == 0xFF && frame[1] == StartOfImage
+        && frame[2..].IndexOf((ReadOnlySpan<byte>)[0xFF, EndOfImage]) == frame.Length - 4;
 
     private static void Discard(string path)
     {
@@ -255,8 +258,12 @@ public sealed class LivePreviewFrames
     }
 
     /// <summary>The picture currently shared by readers of one active live.</summary>
-    private sealed class Slot
+    private sealed class Slot(string path)
     {
+        public string Path { get; } = path;
+
+        public long LastPoll { get; set; }
+
         public object Gate { get; } = new();
 
         public PreviewFrame? Latest { get; set; }

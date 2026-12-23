@@ -14,7 +14,7 @@ The application is a native rewrite of the original Java Spring Boot + JCEF proj
 - **Frontend**: ASP.NET Core Razor Pages rendered on the server (`src/Orbis.Stream.Core/Pages`),
   styled like Windows 11 (Fluent 2 colors, Segoe UI Variable, Segoe Fluent Icons, light/dark
   theme following the system). One stylesheet and one small script, no JavaScript framework.
-- **Streaming**: an external `ffmpeg` process fed by a generated FFmpeg concat playlist.
+- **Streaming**: FFmpeg encodes each broadcast, with direct delivery or a paced relay depending on the destination.
 - **Persistence**: SQLite (`stream.db`), created and migrated on startup.
 
 ## Requirements
@@ -212,14 +212,19 @@ on every sample of the push channel.
 
 ## Streaming pipeline
 
-1. `POST /live/start-video-live` reads the videos attached to a channel, creates a `.txt`
-   playlist and stores the FFmpeg configuration (`FfmpegVideoPlaylistStreamer`).
-2. The session probes the media with `ffprobe` to obtain duration, frame rate, resolution
-   and the audio/video codecs.
-3. A background loop feeds `ffmpeg -re -f concat -safe 0 -i <playlist> -c copy ...` and
-   writes to the RTMP URL built from the channel and platform settings.
-4. `PUT /live/stop-live` (or the frontend) flips the live status, which terminates the process
-   tree and closes the playlist; the row ends in the `ENDED` state.
+1. `POST /live/start-live` starts a file or folder. `POST /live/start-scene-live` starts a
+   composition. Each broadcast receives a separate history ID, even when two channels use
+   the same source.
+2. Orbis shares `ffprobe` metadata for up to 128 local files for two minutes. Changes to file
+   size, creation time or last write time trigger a fresh probe.
+3. When an encoder starts, Orbis sets decoder, filter and x264 thread counts based on available
+   processors, active broadcasts, moving sources and output format. Explicit encoder thread
+   settings take precedence. Starting another channel leaves running encoders uninterrupted.
+4. Each channel has its own encoder and upload. On supported platforms the relay keeps the
+   connection open between playlist items. The native publisher schedules packets against
+   their timestamps. When the FFmpeg sender handles pacing, the relay follows its read rate.
+5. `PUT /live/stop-live?videoLivePkid=` stops the selected broadcast. A file that plays to
+   completion ends in the `ENDED` state.
 
 ### YouTube startup and diagnostics
 

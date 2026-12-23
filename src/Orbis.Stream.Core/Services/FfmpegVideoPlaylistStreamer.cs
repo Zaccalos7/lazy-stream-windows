@@ -410,7 +410,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                         duration: null,
                         previewPath: _frames.PathOf(videoKey),
                         output: output,
-                        quality: quality);
+                        quality: quality, concurrentLives: _takeovers.ActiveCount);
                     next.AdaptiveQuality = AdaptiveOf(videoSetting, quality);
                 }
                 else
@@ -419,7 +419,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                         .ConfigureAwait(false);
                     next = FfmpegStreamingSession.Start(
                         _locator, videoKey, inputPath, outputUrl, videoSetting, probe, _logger, resumeFrom, _frames.PathOf(videoKey),
-                        output: output, quality: quality);
+                        output: output, quality: quality, concurrentLives: _takeovers.ActiveCount);
                     next.AdaptiveQuality = AdaptiveOf(videoSetting, quality);
                 }
 
@@ -952,7 +952,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                     duration,
                     _frames.PathOf(videoKey),
                     output: output,
-                    quality: quality);
+                    quality: quality, concurrentLives: _takeovers.ActiveCount);
                 next.AdaptiveQuality = AdaptiveOf(videoSetting, quality);
 
                 var previous = session;
@@ -1232,7 +1232,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                     _frames.PathOf(videoKey),
                     output: program.Output,
                     quality: quality,
-                    alwaysSound: true);
+                    alwaysSound: true, concurrentLives: _takeovers.ActiveCount);
 
                 var previous = session;
                 session = next;
@@ -1351,7 +1351,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                     previewPath: _frames.PathOf(videoKey),
                     output: program.Output,
                     quality: quality,
-                    alwaysSound: true);
+                    alwaysSound: true, concurrentLives: _takeovers.ActiveCount);
                 next.AdaptiveQuality = AdaptiveOf(setting, quality);
 
                 var previous = session;

@@ -172,18 +172,18 @@ public static class FfmpegCommandBuilder
     public static IReadOnlyList<string> BuildStandby(VideoSettingEntity setting, MediaOutput frame,
         string outputUrl, StreamPlatformProfile profile, EncoderQuality quality)
     {
-        var arguments = GlobalArguments(relay: true, diagnostics: profile.Diagnostics);
+        var arguments = GlobalArguments(relay: true, diagnostics: profile.Diagnostics, filterThreads: 1);
         arguments.AddRange(["-f", "lavfi", "-i", string.Create(CultureInfo.InvariantCulture,
             $"color=c=black:s={frame.Width}x{frame.Height}:r={frame.FrameRate}"),
             "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
             "-map", "0:v:0", "-map", "1:a:0"]);
         AppendEncoderArguments(arguments, setting, frame.FrameRate, true, 2, null, profile, quality,
-            bitrate: null, alwaysSound: true);
+            bitrate: null, alwaysSound: true, encoderThreads: Math.Min(4, Environment.ProcessorCount));
         AppendDestination(arguments, outputUrl, relay: true);
         return arguments;
     }
 
-    public static IReadOnlyList<string> Build(FfmpegStreamRequest request)
+    public static IReadOnlyList<string> Build(FfmpegStreamRequest request, int concurrentLives = 1)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -205,7 +205,9 @@ public static class FfmpegCommandBuilder
             ? Letterbox(frame.Width, frame.Height)
             : request.Frame is null ? ScaleFilter(setting) : null;
 
-        var arguments = GlobalArguments(relay, diagnostics: profile is { Diagnostics: true });
+        var threads = FfmpegThreads.For(Environment.ProcessorCount, concurrentLives, 1, output);
+        var arguments = GlobalArguments(relay, profile is { Diagnostics: true }, threads.Filters);
+        arguments.AddRange(["-threads:v", threads.Decoder.ToString(CultureInfo.InvariantCulture)]);
 
         // Where to carry on from, before the input: as an input option ffmpeg seeks there and starts
         // reading immediately, where an output option would decode and throw the frames away.
@@ -281,7 +283,8 @@ public static class FfmpegCommandBuilder
             profile,
             request.Quality,
             request.Bitrate,
-            request.AlwaysSound);
+            request.AlwaysSound,
+            threads.Encoder);
 
         // The silent track never ends: the picture decides when the live does.
         if (silence)
@@ -305,7 +308,7 @@ public static class FfmpegCommandBuilder
     /// and a single audio stream. This is what the previous version had no way to express: it had
     /// exactly one input, always a file.
     /// </summary>
-    public static IReadOnlyList<string> BuildComposition(FfmpegCompositionRequest request)
+    public static IReadOnlyList<string> BuildComposition(FfmpegCompositionRequest request, int concurrentLives = 1)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -340,7 +343,10 @@ public static class FfmpegCommandBuilder
 
         var profile = request.Profile;
         var relay = profile is { UsesRelay: true };
-        var arguments = GlobalArguments(relay, diagnostics: profile is { Diagnostics: true });
+        var movingInputs = pictures.Count(p => !p.item.Kind.IsOverlay() || p.item.Overlay is { Loop: true });
+        var threads = FfmpegThreads.For(Environment.ProcessorCount, concurrentLives, movingInputs,
+            request.Frame ?? new MediaOutput(canvasWidth, canvasHeight, frameRate));
+        var arguments = GlobalArguments(relay, profile is { Diagnostics: true }, threads.Filters);
 
         // Who keeps the time of the canvas. A capture device does, whenever there is one: it
         // produces frames in real time, and the files are read at their own rate to stay in step
@@ -365,7 +371,13 @@ public static class FfmpegCommandBuilder
         // Every input is opened before any filter is configured, which is the order ffmpeg needs.
         for (var index = 0; index < items.Count; index++)
         {
-            AppendInput(arguments, items[index], request.ResumeFrom, frameRate, pacedInputs);
+            var item = items[index];
+            if (item.Kind.HasPicture())
+            {
+                var decoder = item.Kind.IsOverlay() && item.Overlay is not { Loop: true } ? 1 : threads.Decoder;
+                arguments.AddRange(["-threads:v", decoder.ToString(CultureInfo.InvariantCulture)]);
+            }
+            AppendInput(arguments, item, request.ResumeFrom, frameRate, pacedInputs);
         }
 
         // The silent track is the input after the last source, so the indexes of the graph stay put.
@@ -387,7 +399,11 @@ public static class FfmpegCommandBuilder
             throw new ArgumentException("The composition has already reached its end", nameof(request));
         }
 
-        var graph = BuildFilterGraph(items, pictures, canvasWidth, canvasHeight, frameRate, pacedGraph, duration);
+        // An opaque canvas never needs an alpha plane of its own. FFmpeg's auto
+        // negotiation otherwise promotes the entire stack to YUVA and converts it
+        // back for x264. Each overlay still supplies its own alpha to the blend.
+        var overlayFormat = FfmpegCodecCatalog.ResolvePixelFormat(setting.PixelFormat) == "yuv420p" ? "yuv420" : "auto";
+        var graph = BuildFilterGraph(pictures, canvasWidth, canvasHeight, frameRate, pacedGraph, duration, overlayFormat);
         var videoLabel = VideoLabel;
 
         // A canvas on a connection that went on air at another size is fitted into that size.
@@ -427,7 +443,9 @@ public static class FfmpegCommandBuilder
         // The composed picture is already the size the canvas is, so the encoder is not asked to
         // scale again: -vf here would resize the result of the composition, not its base.
         AppendEncoderArguments(
-            arguments, setting, frameRate, HasAudioMix(items) || silence, channels: silence || profile is { UniformFormat: true } ? 2 : 0, scaleFilter: null, profile, request.Quality, request.Bitrate, request.AlwaysSound);
+            arguments, setting, frameRate, HasAudioMix(items) || silence,
+            channels: silence || profile is { UniformFormat: true } ? 2 : 0, scaleFilter: null,
+            profile, request.Quality, request.Bitrate, request.AlwaysSound, threads.Encoder);
 
         // A canvas of devices has no end and neither has the silent track: -shortest only matters
         // for a canvas of files, whose picture ends when its longest file does.
@@ -631,49 +649,21 @@ public static class FfmpegCommandBuilder
     /// output carries the stream, so the progress is read off the sender instead: it is the one
     /// that knows what reached the ingest.
     /// </summary>
-    private static List<string> GlobalArguments(bool relay = false, bool diagnostics = false)
+    private static List<string> GlobalArguments(bool relay, bool diagnostics, int filterThreads)
     {
-        var threadCount = Math.Max(1, Environment.ProcessorCount / 2);
-        if (relay)
-        {
-            return
-            [
-                "-hide_banner",
-                "-nostdin",
-                "-y",
-                "-loglevel",
-                diagnostics ? "level+info" : "error",
-                "-threads",
-                threadCount.ToString(CultureInfo.InvariantCulture),
-                "-nostats"
-            ];
-        }
-
-        return
+        var threads = filterThreads.ToString(CultureInfo.InvariantCulture);
+        List<string> arguments =
         [
-            "-hide_banner",
-            "-nostdin",
-
-            // A transcode that starts again with new parameters writes over what the previous one
-            // sent: with a real ingest there is nothing to overwrite, and with a destination on
-            // disk ffmpeg would otherwise stop to ask a question nobody is there to answer.
-            "-y",
-
-            "-loglevel",
-            diagnostics ? "level+info" : "error",
-
-            // Limit threads to half CPU cores to leave headroom for OS and .NET runtime
-            "-threads",
-            threadCount.ToString(CultureInfo.InvariantCulture),
-
-            // Where the transcode is, twice a second: that is the only place a running ffmpeg tells
-            // how far it got, and a stop has to leave the position on the video row to resume there.
-            "-progress",
-            "pipe:1",
-            "-nostats",
-            "-stats_period",
-            "0.2"
+            "-hide_banner", "-nostdin", "-y",
+            "-loglevel", diagnostics ? "level+info" : "error",
+            "-filter_threads", threads, "-filter_complex_threads", threads
         ];
+        if (!relay)
+        {
+            arguments.AddRange(["-progress", "pipe:1", "-stats_period", "0.2"]);
+        }
+        arguments.Add("-nostats");
+        return arguments;
     }
 
     private static void AppendInput(
@@ -816,13 +806,13 @@ public static class FfmpegCommandBuilder
     /// background, so an empty corner of the canvas stays empty on the live too.
     /// </summary>
     private static string BuildFilterGraph(
-        IReadOnlyList<FfmpegCompositionItem> items,
         IReadOnlyList<(FfmpegCompositionItem Item, int Index)> pictures,
         int canvasWidth,
         int canvasHeight,
         double frameRate,
         bool paced,
-        TimeSpan? duration)
+        TimeSpan? duration,
+        string overlayFormat)
     {
         var graph = new StringBuilder();
 
@@ -843,7 +833,7 @@ public static class FfmpegCommandBuilder
             {
                 throw new ArgumentException(
                     $"The source {item.Target} was dropped on a {item.Width}x{item.Height} rectangle",
-                    nameof(items));
+                    nameof(pictures));
             }
 
             var label = $"tile{index}";
@@ -864,8 +854,8 @@ public static class FfmpegCommandBuilder
             // colours were multiplied by its alpha before the scale (see OverlayTile), and the
             // overlay filter is told so.
             var placement = item.Kind.IsOverlay()
-                ? string.Create(CultureInfo.InvariantCulture, $"{Even(item.X)}:{Even(item.Y)}:format=auto:alpha=premultiplied")
-                : string.Create(CultureInfo.InvariantCulture, $"{Even(item.X)}+({Even(item.Width)}-w)/2:{Even(item.Y)}+({Even(item.Height)}-h)/2:format=auto");
+                ? string.Create(CultureInfo.InvariantCulture, $"{Even(item.X)}:{Even(item.Y)}:format={overlayFormat}:alpha=premultiplied")
+                : string.Create(CultureInfo.InvariantCulture, $"{Even(item.X)}+({Even(item.Width)}-w)/2:{Even(item.Y)}+({Even(item.Height)}-h)/2:format={overlayFormat}");
 
             if (!string.IsNullOrEmpty(item.TimelineEnable))
             {
@@ -1193,10 +1183,11 @@ public static class FfmpegCommandBuilder
         bool hasAudio,
         int channels,
         string? scaleFilter,
-        StreamPlatformProfile? profile = null,
-        EncoderQuality? quality = null,
-        int? bitrate = null,
-        bool alwaysSound = false)
+        StreamPlatformProfile? profile,
+        EncoderQuality? quality,
+        int? bitrate,
+        bool alwaysSound,
+        int encoderThreads)
     {
         // The relay reads FLV whatever the setting names: it is the container of RTMP, and the
         // only one whose tags carry the timestamp the pacer needs.
@@ -1304,6 +1295,18 @@ public static class FfmpegCommandBuilder
 
         if (isLibX264)
         {
+            var hasThreads = encoderOptions.Any(o => o.Key?.Trim().Split(':')[0] switch
+            {
+                "threads" => true,
+                "x264-params" or "x264opts" => o.Value?.Split(':', StringSplitOptions.TrimEntries)
+                    .Any(part => part.StartsWith("threads=", StringComparison.Ordinal)) == true,
+                _ => false
+            });
+            if (!hasThreads)
+            {
+                arguments.AddRange(["-threads:v", encoderThreads.ToString(CultureInfo.InvariantCulture)]);
+            }
+
             if (!hasTune && fastEncoder)
             {
                 arguments.Add("-tune");

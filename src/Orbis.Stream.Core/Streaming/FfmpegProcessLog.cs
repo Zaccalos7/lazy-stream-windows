@@ -9,7 +9,7 @@ internal static class FfmpegProcessLog
     private const int TailLimit = 16_384;
     private const int LineLimit = 4_096;
 
-    public static async Task<string> ReadAsync(StreamReader reader, ILogger logger, string platform, string role, string outputUrl)
+    public static async Task<string> ReadAsync(StreamReader reader, ILogger? logger, string platform, string role, string outputUrl)
     {
         var tail = new StringBuilder();
         var outputOpened = false;
@@ -28,7 +28,7 @@ internal static class FfmpegProcessLog
                 {
                     tail.Remove(0, tail.Length - TailLimit);
                 }
-                if (string.IsNullOrWhiteSpace(safe))
+                if (logger is null || string.IsNullOrWhiteSpace(safe))
                 {
                     continue;
                 }

@@ -2,6 +2,10 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Orbis.Stream.Core.Data;
+using Orbis.Stream.Core.Domain;
+using Orbis.Stream.Core.Services;
 using Orbis.Stream.Core.Streaming;
 using Xunit.Abstractions;
 
@@ -99,6 +103,60 @@ public sealed class FfmpegStreamingTests : IAsyncLifetime
         Assert.False(video.GetProperty("shouldBeStop").GetBoolean());
     }
 
+    [Fact]
+    public async Task SameFileOnTwoChannelsSharesTheProbeAndPublishesIndependentLives()
+    {
+        if (Tool("ffmpeg") is not { } ffmpeg || Tool("ffprobe") is null) return;
+        var clip = Path.Combine(_host.DataDirectory, "shared.mp4");
+        await RunAsync(ffmpeg, "-y -f lavfi -i testsrc2=size=320x180:rate=30 -f lavfi -i sine=frequency=440 "
+            + "-t 4 -pix_fmt yuv420p -c:a aac " + Quote(clip));
+
+        var probe = _host.Services.GetRequiredService<FfmpegProbe>();
+        var reads = await Task.WhenAll(probe.ProbeAsync(clip, default), probe.ProbeAsync(clip, default));
+        Assert.Same(reads[0], reads[1]);
+        File.SetLastWriteTimeUtc(clip, File.GetLastWriteTimeUtc(clip).AddMinutes(-5));
+        Assert.NotSame(reads[0], await probe.ProbeAsync(clip, default));
+
+        var folder = Directory.CreateDirectory(Path.Combine(_host.DataDirectory, "output"));
+        foreach (var channel in new[] { "first", "second" })
+        {
+            using var request = await _host.Client.PostAsJsonAsync("/live/start-live", new
+            {
+                streamUrl = new Uri(folder.FullName).AbsoluteUri.TrimEnd('/'),
+                streamKey = channel + ".flv",
+                videoPath = clip,
+                platformStreamName = "local",
+                channelName = channel,
+                videoSettingsRecord = new
+                {
+                    title = channel, videoCodec = 27, videoCodecName = "libx264",
+                    pixelFormat = 0, videoBitrate = 500000, videoFormat = "flv", gopSize = 2,
+                    isVideoAndAudioSettingActive = true,
+                    audioSettingRecord = new { audioCodec = 86018, audioBitrate = 64000 }
+                }
+            });
+            Assert.Equal(HttpStatusCode.Accepted, request.StatusCode);
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var sessions = _host.Services.GetRequiredService<StreamingSessionRegistry>();
+        var broadcasts = _host.Services.GetRequiredService<LiveTakeovers>();
+        while (sessions.ActiveCount != 2) await Task.Delay(50, timeout.Token);
+        Assert.Equal(2, broadcasts.ActiveCount);
+        while (broadcasts.ActiveCount != 0) await Task.Delay(50, timeout.Token);
+
+        var rows = _host.Services.GetRequiredService<VideoRepository>().FindByLiveStatus(LiveStatus.Ended);
+        Assert.Equal(2, rows.Count);
+        Assert.NotEqual(rows[0].VideoLiveHistoryId, rows[1].VideoLiveHistoryId);
+        foreach (var row in rows)
+        {
+            var output = await probe.ProbeAsync(Path.Combine(folder.FullName, row.ChannelName + ".flv"), timeout.Token);
+            Assert.True(output.HasAudio);
+            Assert.Equal((320, 180, 30d), (output.Width, output.Height, output.FrameRate));
+            Assert.InRange(output.DurationSeconds, 3.8, 4.3);
+        }
+    }
+
     private async Task<VideoStatus> WaitForFinalStatusAsync()
     {
         var deadline = DateTime.UtcNow.AddSeconds(60);
@@ -152,7 +210,7 @@ public sealed class FfmpegStreamingTests : IAsyncLifetime
     {
         foreach (var directory in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
-            var candidate = Path.Combine(directory, name);
+            var candidate = Path.Combine(directory, OperatingSystem.IsWindows() ? name + ".exe" : name);
             if (File.Exists(candidate))
             {
                 return candidate;

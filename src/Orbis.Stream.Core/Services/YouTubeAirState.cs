@@ -28,6 +28,8 @@ internal sealed class YouTubeAirState
 
     private readonly ConcurrentDictionary<long, Live> _lives = new();
 
+    public bool IsEmpty => _lives.IsEmpty;
+
     public bool IsConfirmed(long? history, object? run = null) =>
         Find(history) is { Confirmed: true } live && (run is null || ReferenceEquals(live.Run, run));
 

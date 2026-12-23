@@ -60,6 +60,9 @@ public sealed class LivePreviewFrames
     /// <summary>One remembered picture per live, so the file is read once per frame and not once per page.</summary>
     private readonly ConcurrentDictionary<int, Slot> _slots = new();
 
+    // A restart must never reuse the stamp still held by a browser.
+    private long _version;
+
     public LivePreviewFrames(OrbisRuntimeOptions options)
     {
         _directory = Path.Combine(options.DataDirectory, "preview");
@@ -77,10 +80,7 @@ public sealed class LivePreviewFrames
         Discard(PendingPathOf(videoPkid));
         Discard(FramePathOf(videoPkid));
 
-        // The counter of the stamps is left where it is, so a stamp is never handed out twice for the
-        // same row: a page still holding the first stamp of the previous live would otherwise be told
-        // it already has the first frame of this one.
-        SlotOf(videoPkid).Forget();
+        _slots[videoPkid] = new Slot();
         return FramePathOf(videoPkid);
     }
 
@@ -96,7 +96,7 @@ public sealed class LivePreviewFrames
     /// </summary>
     public PreviewFrame? Latest(int videoPkid)
     {
-        var slot = SlotOf(videoPkid);
+        if (!_slots.TryGetValue(videoPkid, out var slot)) return null;
 
         lock (slot.Gate)
         {
@@ -120,18 +120,11 @@ public sealed class LivePreviewFrames
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(wait, TimeSpan.Zero);
 
-        var slot = SlotOf(videoPkid);
         var deadline = Environment.TickCount64 + (long)wait.TotalMilliseconds;
 
         while (true)
         {
-            PreviewFrame? frame;
-            lock (slot.Gate)
-            {
-                Refresh(slot, videoPkid);
-                frame = slot.Latest;
-            }
-
+            var frame = Latest(videoPkid);
             if (frame is not null && !string.Equals(frame.Stamp, stamp, StringComparison.Ordinal))
             {
                 return frame;
@@ -152,12 +145,10 @@ public sealed class LivePreviewFrames
     /// <summary>A stopped live leaves no frame behind: the page must not show it as if it were on air.</summary>
     public void Forget(int videoPkid)
     {
-        SlotOf(videoPkid).Forget();
+        _slots.TryRemove(videoPkid, out _);
         Discard(FramePathOf(videoPkid));
         Discard(PendingPathOf(videoPkid));
     }
-
-    private Slot SlotOf(int videoPkid) => _slots.GetOrAdd(videoPkid, _ => new Slot());
 
     /// <summary>
     /// Reads the file when it holds a whole picture that is not the one in memory, and stamps it
@@ -183,7 +174,7 @@ public sealed class LivePreviewFrames
             return;
         }
 
-        slot.Latest = new PreviewFrame(frame, (++slot.Version).ToString(CultureInfo.InvariantCulture));
+        slot.Latest = new PreviewFrame(frame, Interlocked.Increment(ref _version).ToString(CultureInfo.InvariantCulture));
     }
 
     private static byte[]? TryRead(string path)
@@ -263,26 +254,11 @@ public sealed class LivePreviewFrames
         }
     }
 
-    /// <summary>What one live has already been served, and the counter that stamps its pictures.</summary>
+    /// <summary>The picture currently shared by readers of one active live.</summary>
     private sealed class Slot
     {
         public object Gate { get; } = new();
 
         public PreviewFrame? Latest { get; set; }
-
-        public long Version { get; set; }
-
-        /// <summary>
-        /// Drops the picture and keeps the counter: the picture of a live that is over is not one any
-        /// page should be handed, while a stamp that had already been given out must not be given out
-        /// again for the row.
-        /// </summary>
-        public void Forget()
-        {
-            lock (Gate)
-            {
-                Latest = null;
-            }
-        }
     }
 }

@@ -229,6 +229,24 @@ public sealed class LivePreviewFrameFileTests : IDisposable
     }
 
     [Fact]
+    public async Task StoppedPreviewIgnoresLateWritesUntilTheNextSession()
+    {
+        WriteFrame();
+        var before = _frames.Latest(VideoPkid);
+        Assert.NotNull(before);
+        _frames.Forget(VideoPkid);
+        WriteFrame();
+        Assert.Null(_frames.Latest(VideoPkid));
+        Assert.Null(await _frames.NextAsync(VideoPkid, null, TimeSpan.Zero, CancellationToken.None));
+
+        _frames.PathOf(VideoPkid);
+        WriteFrame();
+        var after = _frames.Latest(VideoPkid);
+        Assert.NotNull(after);
+        Assert.NotEqual(before.Stamp, after.Stamp);
+    }
+
+    [Fact]
     public void PathOf_MakesTheFirstPictureOfTheNextLiveOneThePageHasNotSeen()
     {
         // A live that starts again on the row writes its own first picture: the last picture of the

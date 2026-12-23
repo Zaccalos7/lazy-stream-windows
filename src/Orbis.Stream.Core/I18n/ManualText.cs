@@ -33,7 +33,11 @@ public sealed class ManualText
 
     public static ManualText Instance { get; } = new();
 
-    private static readonly FrozenDictionary<string, IReadOnlyList<ManualSection>> Bundles = Load();
+    private static readonly FrozenDictionary<string, Lazy<IReadOnlyList<ManualSection>?>> Bundles =
+        UiText.Languages.ToFrozenDictionary(language => language.Code,
+            language => new Lazy<IReadOnlyList<ManualSection>?>(() => Load(language.Code)), StringComparer.Ordinal);
+
+    private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
     /// <summary>
     /// The sections of the guide for a language, in the order of the English bundle. Sections the
@@ -41,8 +45,11 @@ public sealed class ManualText
     /// </summary>
     public IReadOnlyList<ManualSection> Sections(string language)
     {
-        var english = Bundles[UiText.FallbackLanguage];
-        if (language == UiText.FallbackLanguage || !Bundles.TryGetValue(language, out var translated))
+        var english = Bundles[UiText.FallbackLanguage].Value
+            ?? throw new InvalidOperationException("Missing embedded resource Ui.manual.en.json");
+        if (language == UiText.FallbackLanguage
+            || !Bundles.TryGetValue(language, out var bundle)
+            || bundle.Value is not { } translated)
         {
             return english;
         }
@@ -51,41 +58,27 @@ public sealed class ManualText
         return english.Select(section => byId.TryGetValue(section.Id, out var local) ? local : section).ToList();
     }
 
-    private static FrozenDictionary<string, IReadOnlyList<ManualSection>> Load()
+    private static IReadOnlyList<ManualSection>? Load(string code)
     {
-        var assembly = typeof(ManualText).Assembly;
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        var bundles = new Dictionary<string, IReadOnlyList<ManualSection>>(StringComparer.Ordinal);
-
-        foreach (var language in UiText.Languages)
+        using var stream = typeof(ManualText).Assembly.GetManifestResourceStream($"Ui.manual.{code}.json");
+        if (stream is null)
         {
-            using var stream = assembly.GetManifestResourceStream($"Ui.manual.{language.Code}.json");
-            if (stream is null)
-            {
-                continue;
-            }
-
-            var document = JsonSerializer.Deserialize<ManualDocument>(stream, options)
-                ?? throw new InvalidOperationException($"Empty manual bundle Ui.manual.{language.Code}.json");
-            var sections = document.Sections
-                ?? throw new InvalidOperationException($"Manual bundle Ui.manual.{language.Code}.json carries no sections");
-            bundles[language.Code] = sections
-                .Select(section => new ManualSection(
-                    section.Id,
-                    section.Title,
-                    section.Body,
-                    section.Steps ?? [],
-                    section.Figure,
-                    section.Callout))
-                .ToList();
+            return null;
         }
 
-        if (!bundles.ContainsKey(UiText.FallbackLanguage))
-        {
-            throw new InvalidOperationException("Missing embedded resource Ui.manual.en.json");
-        }
-
-        return bundles.ToFrozenDictionary();
+        var document = JsonSerializer.Deserialize<ManualDocument>(stream, Options)
+            ?? throw new InvalidOperationException($"Empty manual bundle Ui.manual.{code}.json");
+        var sections = document.Sections
+            ?? throw new InvalidOperationException($"Manual bundle Ui.manual.{code}.json carries no sections");
+        return sections
+            .Select(section => new ManualSection(
+                section.Id,
+                section.Title,
+                section.Body,
+                section.Steps ?? [],
+                section.Figure,
+                section.Callout))
+            .ToList();
     }
 
     private sealed record ManualDocument(List<ManualSectionDto>? Sections);

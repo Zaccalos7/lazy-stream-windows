@@ -25,7 +25,8 @@ function setup(answers) {
   dialog.showModal = () => { dialog.open = true; };
   const document = element();
   document.getElementById = () => dialog;
-  // This document contains the report dialog, with no YouTube controls.
+  // This document contains only the report dialog, with no YouTube, mobile-menu, or studio-status controls.
+  document.querySelector = () => null;
   document.querySelectorAll = () => [];
   const requests = [];
   const fetch = async url => {

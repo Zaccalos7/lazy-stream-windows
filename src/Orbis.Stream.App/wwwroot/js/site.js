@@ -355,9 +355,9 @@ const paintVolume = slider => {
   const row = slider.closest("[data-volume-row]");
   const shown = preview?.querySelector(`[data-volume-value="${slider.dataset.volume}"]`);
   if (shown) shown.textContent = value + "%";
+  if (!row) return;
   const gain = row.querySelector("[data-source-gain]");
   if (gain) gain.textContent = value ? (20 * Math.log10(value / 100)).toFixed(1) + " dB" : "−∞ dB";
-  if (!row) return;
   row.style.setProperty("--p", String(value / max));
   row.style.setProperty("--mark", String(volumeLoud / max));
   row.dataset.level = volumeLevel(value);

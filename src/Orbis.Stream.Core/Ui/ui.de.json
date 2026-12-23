@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Verwalten Sie die allgemeinen Kanalinformationen, die Übertragung, Stream-Schlüssel und die Freigabeneinstellungen.",
   "configureChannel": "Kanal konfigurieren",
   "dashboard": "Dashboard",
-  "dashboardDescription": "Willkommen im Kontrollzentrum. Wählen Sie einen der Hauptbereiche, um Ihre Streams zu verwalten, Einstellungen zu konfigurieren oder die Systemleistung zu überwachen.",
+  "dashboardDescription": "Erstelle eine Szene, starte einen Livestream oder nimm ein Video auf.",
   "liveManagement": "Live-Stream-Verwaltung",
   "liveManagementDescription": "Starten, stoppen und überwachen Sie Ihre Live-Übertragungen einfach und schnell.",
   "settingsDescription": "Konfigurieren Sie Ihre Kanalparameter sowie Video- und Audioeinstellungen für perfektes Streaming.",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Bildrate",
   "recordingSavedIn": "Aufnahme gespeichert unter: {0}",
   "recordingFailed": "Aufnahme fehlgeschlagen: {0}",
-  "recordingStopping": "Wird gestoppt…"
+  "recordingStopping": "Wird gestoppt…",
+  "layerLock": "Ebene sperren oder entsperren"
 }

@@ -176,7 +176,7 @@
   "channelSettingsDescription": "管理频道的常规数据、传输、流密钥和共享设置。",
   "configureChannel": "配置频道",
   "dashboard": "仪表板",
-  "dashboardDescription": "欢迎使用控制面板。请选择主要板块之一以管理直播、配置设置或监控系统性能。",
+  "dashboardDescription": "创建场景、开始直播或将视频录制到电脑。",
   "liveManagement": "直播管理",
   "liveManagementDescription": "快速轻松地启动、停止和监控您的直播。",
   "settingsDescription": "配置频道参数以及音视频偏好设置，实现完美推流。",
@@ -505,5 +505,6 @@
   "recordFrameRate": "帧率",
   "recordingSavedIn": "录制已保存至：{0}",
   "recordingFailed": "录制失败：{0}",
-  "recordingStopping": "正在停止…"
+  "recordingStopping": "正在停止…",
+  "layerLock": "锁定或解锁图层"
 }

@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "Do'wI'",
-      "body": "Orbis Stream juH: naDev Directa ghuH, preview, layouts, history, settings je wIv.",
+      "body": "HaSta yIchenmoH, yIlab pagh yIqon.",
       "steps": [
-        "wIy ngaS 'ay' lutwI'",
-        "yIv leQ pa' naDev bIng 'en."
+        "Cinematic Dark lo'taHvIS Doq 'ej SuD leQ. Menu yIpoSmoH.",
+        "bIngDaq LIVE, REC, CPU, fps, bitrate je Datu'."
       ],
       "figure": "dashboard",
-      "callout": "wIy ngaS 'ay' lutwI'."
+      "callout": "lIw yInI'   ·   qon"
+    },
+    {
+      "id": "record",
+      "title": "HaSta yIqon",
+      "body": "bIlabbe'taHvIS MP4 yIqon.",
+      "steps": [
+        "HaSta yIchel. wab yI'Ij.",
+        "pong, 30 pagh 60 fps yIwIv. yItagh.",
+        "REC yIbej. yImev 'ej yIloS."
+      ],
+      "figure": "record",
+      "callout": "naDev yIchegh 'ej yImev."
     },
     {
       "id": "startLive",

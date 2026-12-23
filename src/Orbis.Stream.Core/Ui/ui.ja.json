@@ -176,7 +176,7 @@
   "channelSettingsDescription": "チャンネルの基本情報、配信設定、配信キー、共有設定を管理します。",
   "configureChannel": "チャンネルを設定",
   "dashboard": "ダッシュボード",
-  "dashboardDescription": "コントロールパネルへようこそ。配信の管理、設定、システムパフォーマンスの監視を行うセクションを選択してください。",
+  "dashboardDescription": "シーンを作成して配信したり、動画をパソコンに録画したりできます。",
   "liveManagement": "ライブ配信の管理",
   "liveManagementDescription": "ライブ配信の開始・停止・監視を簡単に行えます。",
   "settingsDescription": "最適な配信のためのチャンネルパラメータと動画・音声設定を構成します。",
@@ -505,5 +505,6 @@
   "recordFrameRate": "フレームレート",
   "recordingSavedIn": "録画を保存しました: {0}",
   "recordingFailed": "録画に失敗しました: {0}",
-  "recordingStopping": "停止しています…"
+  "recordingStopping": "停止しています…",
+  "layerLock": "レイヤーをロックまたは解除"
 }

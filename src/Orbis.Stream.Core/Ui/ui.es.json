@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Gestiona los datos generales del canal, la transmisión, las claves de flujo y las configuraciones de compartición.",
   "configureChannel": "Configurar Canal",
   "dashboard": "Panel de control",
-  "dashboardDescription": "Bienvenido al panel de control. Selecciona una de las secciones principales para gestionar tus transmisiones, configurar parámetros o supervisar el rendimiento del sistema.",
+  "dashboardDescription": "Crea una escena, emite en directo o graba un vídeo en tu equipo.",
   "liveManagement": "Gestión de En Vivo",
   "liveManagementDescription": "Inicia, detén y supervisa tus transmisiones en directo de forma rápida y sencilla.",
   "settingsDescription": "Configura los parámetros de tu canal y tus preferencias de vídeo y audio para una transmisión perfecta.",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Velocidad de fotogramas",
   "recordingSavedIn": "Grabación guardada en: {0}",
   "recordingFailed": "Error en la grabación: {0}",
-  "recordingStopping": "Deteniendo…"
+  "recordingStopping": "Deteniendo…",
+  "layerLock": "Bloquear o desbloquear la capa"
 }

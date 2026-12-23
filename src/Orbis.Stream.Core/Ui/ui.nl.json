@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Beheer de algemene kanaalgegevens, de uitzending, de streamsleutels en de instellingen voor delen.",
   "configureChannel": "Kanaal configureren",
   "dashboard": "Dashboard",
-  "dashboardDescription": "Welkom op het bedieningspaneel. Kies een van de hoofdonderdelen om je streams te beheren, instellingen te configureren of de systeemprestaties in de gaten te houden.",
+  "dashboardDescription": "Maak een scène, ga live of neem een video op.",
   "liveManagement": "Livestreambeheer",
   "liveManagementDescription": "Start, stop en volg je live-uitzendingen snel en eenvoudig.",
   "settingsDescription": "Stel je kanaalparameters en je video- en audiovoorkeuren in voor een perfecte stream.",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Framesnelheid",
   "recordingSavedIn": "Opname opgeslagen in: {0}",
   "recordingFailed": "Opname mislukt: {0}",
-  "recordingStopping": "Bezig met stoppen…"
+  "recordingStopping": "Bezig met stoppen…",
+  "layerLock": "Laag vergrendelen of ontgrendelen"
 }

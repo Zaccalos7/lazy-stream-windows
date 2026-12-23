@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Hodor Hodor Hodor Hodor.",
   "configureChannel": "Hodor",
   "dashboard": "Hodor",
-  "dashboardDescription": "Hodor Hodor Hodor Hodor Hodor Hodor.",
+  "dashboardDescription": "Hodor, hodor, Orbis Stream.",
   "liveManagement": "Hodor",
   "liveManagementDescription": "Hodor Hodor Hodor Hodor.",
   "settingsDescription": "Hodor Hodor Hodor Hodor.",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Hodor fps",
   "recordingSavedIn": "Hodor! {0}",
   "recordingFailed": "HOO-DOR! {0}",
-  "recordingStopping": "Hodor…"
+  "recordingStopping": "Hodor…",
+  "layerLock": "Hodor"
 }

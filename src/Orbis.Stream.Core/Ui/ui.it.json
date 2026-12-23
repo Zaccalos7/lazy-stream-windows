@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Gestisci i dati generali del canale, la trasmissione, le chiavi di stream e le impostazioni di condivisione.",
   "configureChannel": "Configura Canale",
   "dashboard": "Pannello",
-  "dashboardDescription": "Benvenuto nel pannello di controllo. Seleziona una delle sezioni principali per gestire le tue live, configurare i parametri o monitorare le prestazioni del sistema.",
+  "dashboardDescription": "Crea una scena, vai in diretta o registra un video sul tuo PC.",
   "liveManagement": "Gestione Live",
   "liveManagementDescription": "Avvia, interrompi e monitora le tue trasmissioni in diretta in modo semplice e veloce.",
   "settingsDescription": "Configura i parametri del tuo canale, le preferenze video e audio per uno streaming perfetto.",
@@ -489,7 +489,7 @@
   "youtubeCheckNow": "Ricontrolla YouTube",
   "youtubeCheckFailed": "Verifica YouTube non riuscita. Riprova o apri Studio.",
   "record": "Registra",
-  "recordDescription": "Componi la scena con schermi, videocamere, audio e immagini e salvala come file video sul tuo PC.",
+  "recordDescription": "Salva una scena in MP4 sul tuo computer.",
   "recordingName": "Nome registrazione",
   "newRecording": "Nuova registrazione",
   "startRecording": "Avvia registrazione",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Frequenza fotogrammi",
   "recordingSavedIn": "Registrazione salvata in: {0}",
   "recordingFailed": "Registrazione non riuscita: {0}",
-  "recordingStopping": "Arresto in corso…"
+  "recordingStopping": "Arresto in corso…",
+  "layerLock": "Blocca o sblocca il livello"
 }

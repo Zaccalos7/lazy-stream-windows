@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Genel kanal verilerini, iletimi, yayın anahtarlarını ve paylaşım ayarlarını yönetin.",
   "configureChannel": "Kanalı Yapılandır",
   "dashboard": "Kontrol Paneli",
-  "dashboardDescription": "Kontrol paneline hoş geldiniz. Yayınlarınızı yönetmek, ayarları yapılandırmak veya sistem performansını izlemek için ana bölümlerden birini seçin.",
+  "dashboardDescription": "Sahne oluşturun, canlı yayın yapın veya video kaydedin.",
   "liveManagement": "Canlı Yayın Yönetimi",
   "liveManagementDescription": "Canlı yayınlarınızı hızlı ve kolay bir şekilde başlatın, durdurun ve izleyin.",
   "settingsDescription": "Kusursuz bir yayın için kanal parametrelerinizi, video ve ses tercihlerinizi yapılandırın.",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Kare hızı",
   "recordingSavedIn": "Kayıt şuraya kaydedildi: {0}",
   "recordingFailed": "Kayıt başarısız oldu: {0}",
-  "recordingStopping": "Durduruluyor…"
+  "recordingStopping": "Durduruluyor…",
+  "layerLock": "Katmanı kilitle veya aç"
 }

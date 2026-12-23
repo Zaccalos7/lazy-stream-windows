@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "Panoul",
-      "body": "Casa Orbis Stream: de aici ajungi la gestiunea directelor, previzualizare, machete, istoric și setări.",
+      "body": "Creează o scenă, transmite live sau înregistrează un videoclip.",
       "steps": [
-        "Deschide un card pentru a intra într-o secțiune.",
-        "Aceleleași zone sunt mereu la un clic în bara din stânga."
+        "Cinematic Dark evidențiază acțiunile în violet. Pe mobil, deschide Menu pentru mai multe opțiuni.",
+        "Bara de jos arată LIVE, REC, CPU, fps, rata de biți și cadrele pierdute."
       ],
       "figure": "dashboard",
-      "callout": "Deschide un card pentru a intra în acea zonă."
+      "callout": "Pornește live   ·   Înregistrare"
+    },
+    {
+      "id": "record",
+      "title": "Înregistrarea unui videoclip",
+      "body": "Salvează scena în MP4 fără transmisie live.",
+      "steps": [
+        "Adaugă un videoclip, ecran sau cameră. Verifică sunetul și rezoluția.",
+        "Alege folderul, numele opțional și 30 sau 60 fps. Confirmă pornirea.",
+        "Urmărește REC și dimensiunea fișierului. Oprește și așteaptă confirmarea."
+      ],
+      "figure": "record",
+      "callout": "Revino aici pentru a opri și salva înregistrarea."
     },
     {
       "id": "startLive",

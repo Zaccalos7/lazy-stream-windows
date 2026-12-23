@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "Ang dashboard",
-      "body": "Ang tahanan ng Orbis Stream: dito mo maabot ang pamamahala ng live, preview, layouts, kasaysayan at mga setting.",
+      "body": "Gumawa ng eksena, mag-live o mag-record ng video sa computer.",
       "steps": [
-        "Buksan ang isang card para pumasok sa isang seksyon.",
-        "Ang parehong mga lugar ay isang click lang sa bar sa kaliwa."
+        "Kulay lila ang mga pangunahing aksyon sa Cinematic Dark. Buksan ang Menu sa mobile.",
+        "Makikita sa ibaba ang oras ng LIVE at REC, CPU, fps, bitrate at mga nawalang frame."
       ],
       "figure": "dashboard",
-      "callout": "Buksan ang card para pumasok sa lugar na iyon."
+      "callout": "Simulan ang live   ·   Mag-record"
+    },
+    {
+      "id": "record",
+      "title": "Mag-record ng video",
+      "body": "I-save ang eksena bilang MP4 nang hindi nagla-live.",
+      "steps": [
+        "Magdagdag ng video, screen o camera. Suriin ang tunog at resolution.",
+        "Piliin ang folder, opsyonal na pangalan at 30 o 60 fps. Kumpirmahin.",
+        "Tingnan ang REC at laki ng file. Ihinto at hintayin ang kumpirmasyon."
+      ],
+      "figure": "record",
+      "callout": "Bumalik dito upang ihinto at i-save ang recording."
     },
     {
       "id": "startLive",

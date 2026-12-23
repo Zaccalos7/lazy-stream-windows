@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Gérez les données générales de la chaîne, la transmission, les clés de flux et les paramètres de partage.",
   "configureChannel": "Configurer le canal",
   "dashboard": "Tableau de bord",
-  "dashboardDescription": "Bienvenue dans le panneau de contrôle. Sélectionnez une section principale pour gérer vos direct, configurer les paramètres ou surveiller les performances du système.",
+  "dashboardDescription": "Composez une scène, lancez un direct ou enregistrez une vidéo sur votre ordinateur.",
   "liveManagement": "Gestion du Direct",
   "liveManagementDescription": "Démarrez, arrêtez et surveillez vos diffusions en direct rapidement et facilement.",
   "settingsDescription": "Configurez les paramètres de votre chaîne ainsi que vos préférences vidéo et audio pour un streaming parfait.",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Fréquence d'images",
   "recordingSavedIn": "Enregistrement sauvegardé dans : {0}",
   "recordingFailed": "Échec de l'enregistrement : {0}",
-  "recordingStopping": "Arrêt en cours…"
+  "recordingStopping": "Arrêt en cours…",
+  "layerLock": "Verrouiller ou déverrouiller le calque"
 }

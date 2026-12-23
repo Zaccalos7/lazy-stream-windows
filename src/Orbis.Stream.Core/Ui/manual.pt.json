@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "O painel",
-      "body": "A casa do Orbis Stream: daqui chega à gestão de diretos, à pré-visualização, aos layouts, ao histórico e às definições.",
+      "body": "Crie uma cena, transmita ao vivo ou grave um vídeo no computador.",
       "steps": [
-        "Abra um cartão para entrar numa secção.",
-        "As mesmas áreas estão sempre a um clique na barra à esquerda."
+        "O tema Cinematic Dark realça as ações em roxo. No celular, abra Menu para ver mais opções.",
+        "A barra inferior mostra LIVE, REC, CPU, fps, taxa de bits e quadros perdidos."
       ],
       "figure": "dashboard",
-      "callout": "Abra um cartão para entrar nessa área."
+      "callout": "Iniciar live   ·   Gravar"
+    },
+    {
+      "id": "record",
+      "title": "Gravar vídeo",
+      "body": "Salve uma cena em MP4 sem transmitir ao vivo.",
+      "steps": [
+        "Adicione um vídeo, tela ou câmera e confira o som e a resolução.",
+        "Escolha a pasta, o nome opcional e 30 ou 60 fps. Confirme o início.",
+        "Acompanhe REC e o tamanho do arquivo. Pare a gravação e aguarde a confirmação."
+      ],
+      "figure": "record",
+      "callout": "Volte aqui para parar e salvar a gravação."
     },
     {
       "id": "startLive",

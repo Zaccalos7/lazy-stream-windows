@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "Das Dashboard",
-      "body": "Die Startseite von Orbis Stream: von hier erreichst du Live-Verwaltung, Vorschau, Layouts, Verlauf und Einstellungen.",
+      "body": "Erstelle eine Szene, starte einen Livestream oder nimm ein Video auf.",
       "steps": [
-        "Öffne eine Karte, um einen Bereich zu betreten.",
-        "Dieselben Bereiche sind in der Seitenleiste links immer einen Klick entfernt."
+        "Cinematic Dark hebt wichtige Aktionen violett hervor. Auf dem Handy findest du weitere Werkzeuge im Menü.",
+        "Die untere Leiste zeigt LIVE, REC, CPU, Bildrate, Bitrate und verlorene Bilder."
       ],
       "figure": "dashboard",
-      "callout": "Öffne eine Karte, um diesen Bereich zu betreten."
+      "callout": "Live starten   ·   Aufnehmen"
+    },
+    {
+      "id": "record",
+      "title": "Video aufnehmen",
+      "body": "Speichere eine Szene lokal als MP4 ohne Livestream.",
+      "steps": [
+        "Füge ein Video, einen Bildschirm oder eine Kamera hinzu. Prüfe Ton und Auflösung.",
+        "Wähle Ordner, optionalen Dateinamen und 30 oder 60 fps. Bestätige den Start.",
+        "Prüfe REC und die Dateigröße. Beende die Aufnahme und warte auf die Bestätigung."
+      ],
+      "figure": "record",
+      "callout": "Hier kannst du die Aufnahme beenden und speichern."
     },
     {
       "id": "startLive",

@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Administrer kanalens generelle data, transmission, streamnøgler og delingsindstillinger.",
   "configureChannel": "Konfigurer kanal",
   "dashboard": "Kontrolpanel",
-  "dashboardDescription": "Velkommen til kontrolpanelet. Vælg en af hovedsektionerne for at administrere dine streams, konfigurere indstillinger eller overvåge systemets ydeevne.",
+  "dashboardDescription": "Lav en scene, send live eller optag en video.",
   "liveManagement": "Administration af livestreams",
   "liveManagementDescription": "Start, stop og overvåg dine liveudsendelser hurtigt og nemt.",
   "settingsDescription": "Konfigurer kanalparametre samt video- og lydpræferencer for perfekt streaming.",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Billedhastighed",
   "recordingSavedIn": "Optagelse gemt i: {0}",
   "recordingFailed": "Optagelsen mislykkedes: {0}",
-  "recordingStopping": "Stopper…"
+  "recordingStopping": "Stopper…",
+  "layerLock": "Lås lag eller lås det op"
 }

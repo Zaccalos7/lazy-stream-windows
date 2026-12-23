@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "Panelet",
-      "body": "Orbis Streams hjem: herfra når du live-styring, forhåndsvisning, layouts, historik og indstillinger.",
+      "body": "Lav en scene, send live eller optag en video.",
       "steps": [
-        "Åbn et kort for at gå ind i en sektion.",
-        "De samme områder er altid ét klik væk i bjælken til venstre."
+        "Cinematic Dark fremhæver handlinger med lilla. På mobilen finder du flere værktøjer i Menu.",
+        "Den nederste linje viser LIVE, REC, CPU, fps, bitrate og tabte billeder."
       ],
       "figure": "dashboard",
-      "callout": "Åbn et kort for at gå ind i området."
+      "callout": "Start live   ·   Optag"
+    },
+    {
+      "id": "record",
+      "title": "Optag en video",
+      "body": "Gem en scene som MP4 uden at sende live.",
+      "steps": [
+        "Tilføj video, skærm eller kamera. Tjek lyd og opløsning.",
+        "Vælg mappe, eventuelt navn og 30 eller 60 fps. Bekræft starten.",
+        "Hold øje med REC og filstørrelsen. Stop og vent på bekræftelsen."
+      ],
+      "figure": "record",
+      "callout": "Vend tilbage hertil for at stoppe og gemme."
     },
     {
       "id": "startLive",

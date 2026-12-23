@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "El panel",
-      "body": "La casa de Orbis Stream: desde aquí llegas a la gestión de directos, la vista previa, los diseños, el historial y los ajustes.",
+      "body": "Crea una escena, emite en directo o graba un vídeo en tu equipo.",
       "steps": [
-        "Abre una tarjeta para entrar en una sección.",
-        "Las mismas áreas están siempre a un clic en la barra de la izquierda."
+        "Cinematic Dark destaca las acciones en violeta. En el móvil, abre Menu para ver las demás herramientas.",
+        "La barra inferior muestra los tiempos LIVE y REC, CPU, fps, tasa de bits y fotogramas perdidos."
       ],
       "figure": "dashboard",
-      "callout": "Abre una tarjeta para entrar en esa área."
+      "callout": "Iniciar en vivo   ·   Grabar"
+    },
+    {
+      "id": "record",
+      "title": "Grabar un vídeo",
+      "body": "Guarda una escena en MP4 sin emitir en directo.",
+      "steps": [
+        "Añade un vídeo, una pantalla o una cámara y comprueba el sonido y la resolución.",
+        "Elige carpeta, nombre opcional y 30 o 60 fps. Confirma la grabación.",
+        "Observa REC y el tamaño del archivo. Detén la grabación y espera la confirmación."
+      ],
+      "figure": "record",
+      "callout": "Vuelve aquí para detener y guardar el vídeo."
     },
     {
       "id": "startLive",

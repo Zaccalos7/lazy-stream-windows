@@ -176,7 +176,7 @@
   "channelSettingsDescription": "chanelDaq ghom, strIm, kIymey choH. setInS jInob.",
   "configureChannel": "chanel kOnfiguraSon",
   "dashboard": "bord",
-  "dashboardDescription": "qonta' mIwIghachDaq. ghommey mIwIghach, setInS kOnfiguraSon, sIstIm bIQ'a'lo' chIv.",
+  "dashboardDescription": "HaSta yIchenmoH, yIlab pagh yIqon.",
   "liveManagement": "lIw yIn'a'",
   "liveManagementDescription": "lIw yInI', choH, bIQ'a'lo' jInob.",
   "settingsDescription": "chanelDI' parm, videoDI' audioDI' setInS yI' lo' strIm.",
@@ -505,5 +505,6 @@
   "recordFrameRate": "mIllogh Do",
   "recordingSavedIn": "{0} DaqDaq qon pollu’",
   "recordingFailed": "qon Qapbe’: {0}",
-  "recordingStopping": "mevlI’…"
+  "recordingStopping": "mevlI’…",
+  "layerLock": "patlh yIngaQmoH pagh yIpoSmoH"
 }

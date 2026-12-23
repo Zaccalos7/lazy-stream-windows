@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Pamahalaan ang pangkalahatang data ng channel, transmission, stream key, at mga setting ng pagbabahagi.",
   "configureChannel": "I-configure ang channel",
   "dashboard": "Dashboard",
-  "dashboardDescription": "Maligayang pagdating sa control panel. Pumili ng isa sa mga pangunahing seksyon para pamahalaan ang iyong mga stream, i-configure ang mga setting, o bantayan ang performance ng system.",
+  "dashboardDescription": "Gumawa ng eksena, mag-live o mag-record ng video sa computer.",
   "liveManagement": "Pamamahala ng live stream",
   "liveManagementDescription": "Simulan, itigil, at bantayan ang iyong mga live broadcast nang mabilis at madali.",
   "settingsDescription": "I-configure ang mga parameter ng iyong channel at ang mga kagustuhan sa video at audio para sa perpektong streaming.",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Bilis ng frame",
   "recordingSavedIn": "Nai-save ang recording sa: {0}",
   "recordingFailed": "Nabigo ang recording: {0}",
-  "recordingStopping": "Hinihinto…"
+  "recordingStopping": "Hinihinto…",
+  "layerLock": "I-lock o i-unlock ang layer"
 }

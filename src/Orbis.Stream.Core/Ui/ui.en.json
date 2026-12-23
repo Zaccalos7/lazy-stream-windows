@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Manage the general channel data, transmission, stream keys, and sharing settings.",
   "configureChannel": "Configure Channel",
   "dashboard": "Dashboard",
-  "dashboardDescription": "Welcome to the control panel. Select one of the main sections to manage your streams, configure settings, or monitor system performance.",
+  "dashboardDescription": "Compose a scene, go live or record a video on your computer.",
   "liveManagement": "Live Stream Management",
   "liveManagementDescription": "Start, stop, and monitor your live broadcasts quickly and easily.",
   "settingsDescription": "Configure your channel parameters, video and audio preferences for perfect streaming.",
@@ -489,7 +489,7 @@
   "youtubeCheckNow": "Check YouTube again",
   "youtubeCheckFailed": "YouTube could not be checked. Try again or open Studio.",
   "record": "Record",
-  "recordDescription": "Compose a scene with screens, cameras, audio and overlays and save it locally as a video file.",
+  "recordDescription": "Save a scene as an MP4 on your computer.",
   "recordingName": "Recording name",
   "newRecording": "New recording",
   "startRecording": "Start recording",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Frame rate",
   "recordingSavedIn": "Recording saved to: {0}",
   "recordingFailed": "Recording failed: {0}",
-  "recordingStopping": "Stopping…"
+  "recordingStopping": "Stopping…",
+  "layerLock": "Lock or unlock layer"
 }

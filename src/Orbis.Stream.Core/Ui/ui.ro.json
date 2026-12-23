@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Gestionați datele generale ale canalului, transmisia, cheile de stream și setările de partajare.",
   "configureChannel": "Configurare canal",
   "dashboard": "Panou de control",
-  "dashboardDescription": "Bun venit în panoul de control. Selectați una dintre secțiunile principale pentru a vă gestiona transmisiunile, a configura setările sau a monitoriza performanța sistemului.",
+  "dashboardDescription": "Creează o scenă, transmite live sau înregistrează un videoclip.",
   "liveManagement": "Gestionare live",
   "liveManagementDescription": "Porniți, opriți și monitorizați transmisiunile live rapid și ușor.",
   "settingsDescription": "Configurați parametrii canalului, preferințele video și audio pentru un streaming perfect.",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Rată de cadre",
   "recordingSavedIn": "Înregistrare salvată în: {0}",
   "recordingFailed": "Înregistrarea a eșuat: {0}",
-  "recordingStopping": "Se oprește…"
+  "recordingStopping": "Se oprește…",
+  "layerLock": "Blochează sau deblochează stratul"
 }

@@ -176,7 +176,7 @@
   "channelSettingsDescription": "Īnstrue dāta generalia canalis, transmissiōnem, clāvēs fluminum et cōnfigūrātiōnēs societātis.",
   "configureChannel": "Canalem cōnfigūrāre",
   "dashboard": "Cōnsilium",
-  "dashboardDescription": "Grātulāmur tibi apud tabulam regiminis. Sectiōnem ex his praecipuis ēlīge, ut flūmina tūra īnstrēas, cōnfigūrātiōnēs cōnfigūrēs, vēl vim systēmatīs subdās.",
+  "dashboardDescription": "Scaenam compone, mitte vel pelliculam in computatro serva.",
   "liveManagement": "Administratio fluminis vivī",
   "liveManagementDescription": "Directūs tūos velociter et facillimē incipe, dēsine et mōnitōre.",
   "settingsDescription": "Parametra tuī canalis, praefērēntiās vīdeī et sonī cōnfigūrā, ut fundus perfectus sit.",
@@ -505,5 +505,6 @@
   "recordFrameRate": "Frequentia imaginum",
   "recordingSavedIn": "Memoria servata est in: {0}",
   "recordingFailed": "Memoria defecit: {0}",
-  "recordingStopping": "Sistitur…"
+  "recordingStopping": "Sistitur…",
+  "layerLock": "Stratum claude vel aperi"
 }

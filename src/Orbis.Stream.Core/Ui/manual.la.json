@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "Tabula",
-      "body": "Domus Orbis Stream: hinc ad gubernationem directarum, praevisionem, formas, historiam et optiones pervenis.",
+      "body": "Scaenam compone, mitte vel pelliculam in computatro serva.",
       "steps": [
-        "Aperi tessellam ut in partem ineas.",
-        "Eaedem partes semper uno ictu in columna sinistra sunt."
+        "Cinematic Dark actiones praecipuas purpureo colore ostendit. In telephono Menu aperi.",
+        "Infra vides tempora LIVE et REC, CPU, fps, numerum bitium et imagines amissas."
       ],
       "figure": "dashboard",
-      "callout": "Aperi tessellam ut in eam partem ineas."
+      "callout": "Incipere in directo   ·   Memorā"
+    },
+    {
+      "id": "record",
+      "title": "Pelliculam servare",
+      "body": "Scaenam sine transmissione in MP4 serva.",
+      "steps": [
+        "Pelliculam, velum aut cameram adde. Sonum et resolutionem inspice.",
+        "Locum, nomen si vis, et 30 vel 60 fps elige. Confirma.",
+        "REC et magnitudinem inspice. Siste et confirmationem exspecta."
+      ],
+      "figure": "record",
+      "callout": "Huc redi ut sistas et serves."
     },
     {
       "id": "startLive",

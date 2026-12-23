@@ -95,6 +95,12 @@ public sealed class LiveTakeovers
     private readonly LiveChangeNotifier _notifier;
     private long _lastId;
 
+    // Includes broadcasts preparing an encoder or changing playlist items.
+    internal int ActiveCount
+    {
+        get { lock (_gate) return _lives.Count; }
+    }
+
     public LiveTakeovers(LiveChangeNotifier notifier)
     {
         _notifier = notifier;

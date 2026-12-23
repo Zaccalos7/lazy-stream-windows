@@ -247,6 +247,20 @@ public sealed class FlvPacedRelayTests
     }
 
     [Fact]
+    public async Task Relay_AbsorbsWriteTimeWithinTheIntervalBetweenPackets()
+    {
+        // A 60 ms write still leaves 140 ms until the next tag. Charging the
+        // full 200 ms again would leave the last packet 60 ms behind schedule.
+        var destination = new TimedStream { StallOnWrite = 3, Stall = TimeSpan.FromMilliseconds(60) };
+        var relay = new FlvPacedRelay(new MemoryStream(Flv([0, 200, 400, 600])), destination, Paced, NullLogger.Instance);
+        relay.Start();
+        await relay.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var duration = Stopwatch.GetElapsedTime(destination.Writes[1], destination.Writes[^1]);
+        Assert.InRange(duration.TotalMilliseconds, 599, 645);
+    }
+
+    [Fact]
     public async Task Relay_SendsThePrerollAtOnce()
     {
         var profile = Paced with { Preroll = TimeSpan.FromSeconds(2), MaxLead = TimeSpan.FromSeconds(4) };

@@ -17,16 +17,16 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $destination = Join-Path $root 'artifacts\ffmpeg'
 
-# BtbN/FFmpeg-Builds, shared build, GPL (libx264 is required by the Twitch preset).
-$url = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-14-13-03/ffmpeg-n9.0.2-27-g7e93014c5b-win64-gpl-shared-9.0.zip'
-$sha256 = 'b45ce2e404fb01c1dbb16a4df92042ca1d739a6b929bda1d727a7596e8babaf9'
+# FFmpeg-Builds, shared build, GPL (libx264 is required by the Twitch preset).
+$url = 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-23-12-40/ffmpeg-n9.1-56-ge31618adba-win64-gpl-shared-9.1.zip'
+$sha256 = '217511d0dbdc790b5c1edda1cd765f94959fa760a80848cefba3300947d7bd87'
 $required = 'ffmpeg.exe', 'ffprobe.exe', 'LICENSE-ffmpeg.txt', 'avcodec-63.dll', 'avdevice-63.dll', 'avfilter-12.dll', 'avformat-63.dll', 'avutil-61.dll', 'swresample-7.dll', 'swscale-10.dll'
 $marker = Join-Path $destination 'build.sha256'
 
 if (-not $Force -and (Test-Path $marker) -and (Get-Content $marker -Raw).Trim() -eq $sha256) {
     $missing = @($required | Where-Object { -not (Test-Path (Join-Path $destination $_) -PathType Leaf) -or (Get-Item (Join-Path $destination $_)).Length -eq 0 })
     if ($missing.Count -eq 0) {
-        Write-Host "==> FFmpeg 9.0.2 already staged in $destination"
+        Write-Host "==> FFmpeg 9.1 already staged in $destination"
         return
     }
 }

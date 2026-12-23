@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "The dashboard",
-      "body": "The home of Orbis Stream: from here you reach live management, the preview, the layouts, the history and the settings.",
+      "body": "Compose a scene, go live or record a video on your computer.",
       "steps": [
-        "Open a card to enter a section.",
-        "The same areas are always one click away in the sidebar on the left."
+        "Cinematic Dark highlights primary actions in purple. On mobile, open Menu to find more tools.",
+        "The bottom bar shows LIVE and REC timers, CPU, fps, bitrate and dropped frames. A coral dot indicates activity."
       ],
       "figure": "dashboard",
-      "callout": "Open a card to enter that area."
+      "callout": "The connection indicator is green below 1% dropped frames, amber from 1 to 5%, and red above 5% or on disconnection."
+    },
+    {
+      "id": "record",
+      "title": "Record a video",
+      "body": "Save a scene locally as an MP4 without going live. Start with a saved layout or a blank canvas.",
+      "steps": [
+        "Open Record, add a video, screen or camera and check audio and resolution. Use the padlock to keep a layer in place.",
+        "Choose Start recording, select a folder, enter an optional file name and choose 30 or 60 fps. Confirm to begin.",
+        "Watch the REC timer and file size. Select Stop recording and wait for confirmation of the saved path."
+      ],
+      "figure": "record",
+      "callout": "You can switch pages while recording. Return to Record to stop and save the video."
     },
     {
       "id": "startLive",
@@ -78,7 +90,7 @@
         "Open the scene deck or stop the live from here."
       ],
       "figure": "preview",
-      "callout": "The live on air, as it is being sent."
+      "callout": "Meters show peaks before mixing. Amber begins at −9 dB and red above −2 dB. The peak marker stays for 1.25 seconds. Open the gear to see gain."
     },
     {
       "id": "layouts",

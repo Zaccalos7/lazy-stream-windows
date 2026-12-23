@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "Le tableau de bord",
-      "body": "La maison d'Orbis Stream : d'ici vous accédez à la gestion des directs, l'aperçu, les mises en page, l'historique et les paramètres.",
+      "body": "Composez une scène, lancez un direct ou enregistrez une vidéo sur votre ordinateur.",
       "steps": [
-        "Ouvrez une carte pour entrer dans une section.",
-        "Les mêmes zones sont toujours à un clic dans la barre de gauche."
+        "Le thème Cinematic Dark met les actions principales en violet. Sur mobile, ouvrez Menu pour accéder aux autres outils.",
+        "La barre du bas affiche les durées LIVE et REC, le processeur, les images par seconde, le débit et les images perdues."
       ],
       "figure": "dashboard",
-      "callout": "Ouvrez une carte pour entrer dans cette zone."
+      "callout": "Démarrer le direct   ·   Enregistrer"
+    },
+    {
+      "id": "record",
+      "title": "Enregistrer une vidéo",
+      "body": "Enregistrez une scène en MP4 sans lancer de direct.",
+      "steps": [
+        "Ajoutez une vidéo, un écran ou une caméra. Vérifiez le son et la résolution.",
+        "Choisissez le dossier, le nom facultatif et 30 ou 60 images par seconde. Confirmez.",
+        "Surveillez REC et la taille du fichier. Arrêtez l’enregistrement et attendez la confirmation."
+      ],
+      "figure": "record",
+      "callout": "Revenez à cette page pour arrêter et sauvegarder la vidéo."
     },
     {
       "id": "startLive",

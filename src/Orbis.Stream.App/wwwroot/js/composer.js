@@ -15,6 +15,7 @@
   if (!root) return;
 
   const layoutMode = root.dataset.mode === "layout";
+  const recordMode = root.dataset.mode === "record";
 
   // The kinds as the API numbers them (Orbis.Stream.Core.Domain.SourceKind).
   const Kind = { File: 0, Screen: 1, Camera: 2, Microphone: 3, Overlay: 4 };
@@ -24,6 +25,7 @@
   const isOverlay = item => item.kind === Kind.Overlay;
   // An overlay the live wizard opened with its layout: as free as any other, and named for where
   // it came from, so a frame moved by mistake is recognised as the layout's in the list of layers.
+  const locked = item => item.locked ?? fromLayout(item);
   const fromLayout = item => isOverlay(item) && item.fromLayout === true && !layoutMode;
   // A screen never has a sound. A camera opened as video=… has none of its own either: its sound
   // is a microphone linked to it (item.mic), which goes on air in the same dshow input as the
@@ -409,9 +411,10 @@
       return;
     }
 
+    if (locked(target)) return;
     const taken = scene.items.find(item => sameSource(item, option));
     if (taken) {
-      if (taken.uid === target.uid) {
+      if (locked(taken) || taken.uid === target.uid) {
         select(taken.uid);
         return;
       }
@@ -434,6 +437,7 @@
     const index = scene.items.findIndex(item => item.uid === uid);
     if (index < 0) return;
     const item = scene.items[index];
+    if (locked(item)) return;
     tiles.get(uid)?.remove();
     tiles.delete(uid);
     if (selected === uid) selected = null;
@@ -458,7 +462,7 @@
 
   const fill = uid => {
     const item = scene.items.find(entry => entry.uid === uid);
-    if (!item || !hasPicture(item.kind)) return;
+    if (!item || locked(item) || !hasPicture(item.kind)) return;
     // A slot has no shape of its own: filling it is the whole frame.
     Object.assign(item, isSlot(item) ? { x: 0, y: 0, w: scene.width, h: scene.height } : fitted(aspectOf(item)));
     item.autoSized = false;
@@ -834,12 +838,19 @@
         }, item.audio));
       }
       if (hasPicture(item.kind)) {
+        actions.append(layerButton(locked(item) ? "\uE72E" : "\uE785", word("lock"), () => {
+          item.locked = !locked(item);
+          select(item.uid);
+          render();
+        }, locked(item)));
+      }
+      if (hasPicture(item.kind) && !locked(item)) {
         actions.append(
           layerButton("\uE70E", word("up"), () => moveInStack(item.uid, 1)),
           layerButton("\uE70D", word("down"), () => moveInStack(item.uid, -1)),
           layerButton("\uE740", word("fill"), () => fill(item.uid)));
       }
-      actions.append(layerButton("\uE711", word("remove"), () => removeItem(item.uid)));
+      if (!locked(item)) actions.append(layerButton("\uE711", word("remove"), () => removeItem(item.uid)));
 
       row.append(isSlot(item) ? glyphIcon(slotGlyph) : iconOf(item.kind), text, actions);
       row.addEventListener("click", () => select(item.uid));
@@ -923,6 +934,7 @@
       const tile = tileOf(item);
       placeTile(tile, item);
       tile.classList.toggle("is-selected", item.uid === selected);
+      tile.classList.toggle("is-locked", locked(item));
       stage.append(tile);
     }
 
@@ -977,6 +989,7 @@
     select(item.uid);
     stage.focus({ preventScroll: true });
 
+    if (locked(item)) return;
     const corner = event.target.dataset?.corner || null;
     const origin = { x: event.clientX, y: event.clientY };
     const from = { x: item.x, y: item.y, w: item.w, h: item.h };
@@ -1053,7 +1066,7 @@
 
   stage.addEventListener("keydown", event => {
     const item = scene.items.find(entry => entry.uid === selected);
-    if (!item) return;
+    if (!item || locked(item)) return;
 
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
@@ -1454,6 +1467,33 @@
     drawLibrary();
   };
 
+  // The library scrolls independently of the canvas. Release offscreen decoders
+  // even when a wizard closes and keeps its DOM for the next opening.
+  const releaseThumbnail = picture => {
+    if (!picture.hasAttribute("src")) return;
+    picture.removeAttribute("src");
+    if (picture instanceof HTMLVideoElement) picture.load();
+  };
+
+  const thumbnails = new IntersectionObserver(changes => {
+    for (const { target, isIntersecting } of changes) {
+      if (!target.isConnected) continue;
+      if (!isIntersecting) {
+        releaseThumbnail(target);
+      } else if (!target.hasAttribute("src")) {
+        target.src = target.dataset.thumbnail;
+        if (target instanceof HTMLVideoElement && target.closest(".composer-overlay")?.matches(":hover")) {
+          target.play().catch(() => {});
+        }
+      }
+    }
+  });
+
+  const clearThumbnails = () => {
+    thumbnails.disconnect();
+    libraryBox.querySelectorAll("[data-thumbnail]").forEach(releaseThumbnail);
+  };
+
   // One entry: the picture on a checkerboard, so what is clear in it reads as clear, and its name.
   // A video plays while the pointer is on it. A click lays it on the canvas, a drag lays it where
   // it is let go.
@@ -1473,21 +1513,27 @@
       Object.assign(picture, { muted: true, loop: true, playsInline: true, preload: "auto" });
       picture.addEventListener("loadedmetadata", () => Object.assign(entry, { width: picture.videoWidth, height: picture.videoHeight }));
       picture.addEventListener("error", () => {
+        if (!picture.isConnected || !picture.hasAttribute("src")) return;
+        thumbnails.unobserve(picture);
         const still = document.createElement("img");
         still.alt = "";
         still.draggable = false;
         still.addEventListener("load", () => Object.assign(entry, { width: still.naturalWidth, height: still.naturalHeight }));
-        still.src = entry.still;
+        still.dataset.thumbnail = entry.still;
         picture.replaceWith(still);
+        thumbnails.observe(still);
       }, { once: true });
-      card.addEventListener("pointerenter", () => picture.play?.().catch(() => {}));
+      card.addEventListener("pointerenter", () => {
+        if (picture.isConnected && picture.hasAttribute("src")) picture.play().catch(() => {});
+      });
       card.addEventListener("pointerleave", () => picture.pause?.());
     } else {
       picture.alt = "";
       picture.addEventListener("load", () => Object.assign(entry, { width: picture.naturalWidth, height: picture.naturalHeight }));
     }
-    picture.src = entry.url;
+    picture.dataset.thumbnail = entry.url;
     frame.append(picture);
+    thumbnails.observe(picture);
 
     const name = document.createElement("span");
     name.className = "composer-overlay-name truncate";
@@ -1522,6 +1568,7 @@
   const drawLibrary = () => {
     if (!libraryBox) return;
     delete libraryBox.dataset.state;
+    clearThumbnails();
     libraryBox.replaceChildren(...library.map(libraryEntry));
     if (uploading > 0) {
       const busy = document.createElement("div");
@@ -1549,6 +1596,7 @@
     } catch {
       library = [];
       libraryBox.dataset.state = "failed";
+      clearThumbnails();
       libraryBox.replaceChildren(captionOf(word("overlay-failed")));
     }
   };
@@ -1936,9 +1984,24 @@
     await Promise.all([...probes.values()]);
     setBusy(false);
     fitResolution();
+    if (recordMode) {
+      if (contents().every(isSlot) && (slots().length > 0 || overlays().length === 0)) {
+        notify("error", word("needs-picture"));
+        return;
+      }
+      root.dispatchEvent(new CustomEvent("orbis:record-request", {
+        bubbles: true,
+        detail: { scene: requestOf() }
+      }));
+      return;
+    }
     if ((dirty || scene.pkid === null) && !(await save())) return;
     document.querySelector("[data-composer-start-pkid]").value = String(scene.pkid);
     startForm?.requestSubmit();
+  });
+
+  root.addEventListener("orbis:record-busy", event => {
+    setBusy(Boolean(event.detail?.busy));
   });
 
   deleteButton?.addEventListener("click", () => {
@@ -1962,7 +2025,7 @@
   });
 
   window.addEventListener("beforeunload", event => {
-    if (!dirty || scene.items.length === 0) return;
+    if (recordMode || !dirty || scene.items.length === 0) return;
     event.preventDefault();
     event.returnValue = "";
   });

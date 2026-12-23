@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "Hodor",
-      "body": "Hodor hodor Orbis Stream: hodor hodor, hodor, hodor, hodor hodor.",
+      "body": "Hodor, hodor, Orbis Stream.",
       "steps": [
-        "Hodor hodor hodor.",
-        "Hodor hodor hodor hodor hodor."
+        "Cinematic Dark. Hodor Menu.",
+        "LIVE, REC, CPU, fps. Hodor."
       ],
       "figure": "dashboard",
-      "callout": "Hodor hodor hodor."
+      "callout": "Hodor   ·   Hodor!"
+    },
+    {
+      "id": "record",
+      "title": "Hodor REC",
+      "body": "Hodor MP4.",
+      "steps": [
+        "Hodor hodor.",
+        "Hodor 30, hodor 60 fps.",
+        "REC hodor hodor."
+      ],
+      "figure": "record",
+      "callout": "Hodor."
     },
     {
       "id": "startLive",

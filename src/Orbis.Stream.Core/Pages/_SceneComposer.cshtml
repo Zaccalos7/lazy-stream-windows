@@ -3,10 +3,12 @@
     // Lying down, then standing up for a live watched on a phone held upright (TikTok).
     (int Width, int Height)[] sizes = [(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160), (720, 1280), (1080, 1920)];
     var layout = Model.Layout;
+    var record = Model.Record;
+    var mode = layout ? "layout" : record ? "record" : "compose";
 }
 
-<div class="composer" data-composer data-mode="@(layout ? "layout" : "compose")"
-     data-scene="@Model.Scene"
+<div class="composer" data-composer data-mode="@mode"
+     data-scene="@Model.Scene" data-w-lock="@T["layerLock"]"
      data-w-screens="@T["sourcesScreens"]" data-w-cameras="@T["sourcesCameras"]"
      data-w-microphones="@T["sourcesMicrophones"]" data-w-files="@T["sourcesFiles"]"
      data-w-empty-used="@T["sourcesEmptyUsed"]" data-w-empty-available="@T["sourcesEmptyAvailable"]"
@@ -92,8 +94,8 @@
                 </select>
             </label>
             <label class="field grow">
-                <span class="caption">@(T[layout ? "layoutName" : "sceneName"])</span>
-                <input class="input" data-composer-name maxlength="255" placeholder="@(T[layout ? "newLayout" : "newScene"])" />
+                <span class="caption">@(T[layout ? "layoutName" : record ? "recordingName" : "sceneName"])</span>
+                <input class="input" data-composer-name maxlength="255" placeholder="@(T[layout ? "newLayout" : record ? "newRecording" : "newScene"])" />
             </label>
             <label class="field">
                 <span class="caption">@T["resolution"]</span>
@@ -112,6 +114,10 @@
                     <button type="button" class="btn subtle icon-only danger" data-composer-delete hidden
                             data-confirm-text="@T["deleteLayoutConfirm"]" title="@T["deleteLayout"]" aria-label="@T["deleteLayout"]"><i class="icon">&#xE74D;</i></button>
                     <button type="button" class="btn accent" data-composer-save><i class="icon">&#xE74E;</i>@T["saveLayout"]</button>
+                }
+                else if (record)
+                {
+                    <button type="button" class="btn accent" data-composer-start><i class="icon">&#xE7C8;</i>@T["startRecording"]</button>
                 }
                 else
                 {

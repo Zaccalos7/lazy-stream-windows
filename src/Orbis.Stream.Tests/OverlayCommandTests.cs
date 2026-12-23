@@ -95,10 +95,20 @@ public sealed class OverlayCommandTests
 
         // Multiplied by its alpha before the scale, stretched to its rectangle, laid at its corner.
         Assert.Contains("[1:v]setpts=PTS-STARTPTS,format=yuva420p,premultiply=inplace=1,scale=1920:1080,setsar=1[tile1]", graph, StringComparison.Ordinal);
-        Assert.Contains("[stack0][tile1]overlay=0:0:format=auto:alpha=premultiplied[stack1]", graph, StringComparison.Ordinal);
+        Assert.Contains("[stack0][tile1]overlay=0:0:format=yuv420:alpha=premultiplied[stack1]", graph, StringComparison.Ordinal);
 
         // The source under it is still filled and cropped the way it always was.
         Assert.Contains("[0:v]setpts=PTS-STARTPTS,scale=1920:1080:force_original_aspect_ratio=increase", graph, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OtherPixelFormatsKeepAutomaticNegotiation()
+    {
+        var request = Request(Video(), Frame());
+        request.Setting.PixelFormat = 5;
+        var command = FfmpegCommandBuilder.BuildComposition(request);
+        Assert.Contains("yuv444p", command);
+        Assert.Contains("format=auto:alpha=premultiplied", GraphOf(command));
     }
 
     [Fact]

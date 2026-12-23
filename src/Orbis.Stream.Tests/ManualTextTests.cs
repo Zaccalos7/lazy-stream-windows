@@ -82,4 +82,45 @@ public sealed class ManualTextTests
                 $"Ui.manual.{language.Code}.json is the English guide word for word");
         }
     }
+
+    [Fact]
+    public void EverySectionFigureExistsOnDiskInEveryLanguage()
+    {
+        var manualDirectory = ManualDirectory();
+        if (manualDirectory is null)
+        {
+            return;
+        }
+
+        foreach (var language in UiText.Languages)
+        {
+            foreach (var section in ManualText.Instance.Sections(language.Code))
+            {
+                if (string.IsNullOrWhiteSpace(section.Figure))
+                {
+                    continue;
+                }
+
+                var path = Path.Combine(manualDirectory, language.Code, section.Figure + ".webp");
+                Assert.True(File.Exists(path), $"Missing manual screenshot: {path}");
+                Assert.True(new FileInfo(path).Length > 0, $"Empty manual screenshot: {path}");
+            }
+        }
+    }
+
+    private static string? ManualDirectory()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (!File.Exists(Path.Combine(directory.FullName, "OrbisStream.slnx")))
+            {
+                continue;
+            }
+
+            var manual = Path.Combine(directory.FullName, "src", "Orbis.Stream.App", "wwwroot", "manual");
+            return Directory.Exists(manual) ? manual : null;
+        }
+
+        return null;
+    }
 }

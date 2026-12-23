@@ -52,6 +52,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
     private readonly Localizer _localizer;
     private readonly LiveChangeNotifier _notifier;
     private readonly LivePreviewFrames _frames;
+    private readonly LiveEncoderPool _encoders;
     private readonly MediaProxyService _proxies;
     private readonly EncoderTuningService _tuning;
     private readonly LiveTakeovers _takeovers;
@@ -83,6 +84,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
         _localizer = localizer;
         _notifier = notifier;
         _frames = frames;
+        _encoders = new LiveEncoderPool(frames);
         _proxies = proxies;
         _tuning = tuning;
         _takeovers = takeovers;
@@ -107,6 +109,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
             // One publish for the whole live: every video, spot and restarted pass below goes out
             // on it, so the platform never sees the live end and start again in between.
             await using var output = LiveOutput.For(outputUrl, _locator, _logger, transport);
+            if (output is not null) output.Encoders = _encoders;
             await StreamGroupsAsync(videos, outputUrl, output, videoLiveHistoryPkid, cancellationToken).ConfigureAwait(false);
             if (output is not null)
             {
@@ -410,7 +413,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                         duration: null,
                         previewPath: _frames.PathOf(videoKey),
                         output: output,
-                        quality: quality);
+                        quality: quality, concurrentLives: _takeovers.ActiveCount);
                     next.AdaptiveQuality = AdaptiveOf(videoSetting, quality);
                 }
                 else
@@ -419,7 +422,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                         .ConfigureAwait(false);
                     next = FfmpegStreamingSession.Start(
                         _locator, videoKey, inputPath, outputUrl, videoSetting, probe, _logger, resumeFrom, _frames.PathOf(videoKey),
-                        output: output, quality: quality);
+                        output: output, quality: quality, concurrentLives: _takeovers.ActiveCount);
                     next.AdaptiveQuality = AdaptiveOf(videoSetting, quality);
                 }
 
@@ -892,7 +895,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                         row.AudioEnabled && !silent.Contains(row),
                         row.SourceKind == SourceKind.File && inputs[row].HardwareDecoding,
                         row.Volume,
-                        overlays.GetValueOrDefault(row)))
+                        overlays.GetValueOrDefault(row)) { MixerSourceId = row.AudioEnabled && !silent.Contains(row) ? row.Pkid : null })
                     .ToList();
 
                 if (_takeovers.ActiveOverlayOf(videoLiveHistoryPkid) is { } activeOverlay)
@@ -952,7 +955,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                     duration,
                     _frames.PathOf(videoKey),
                     output: output,
-                    quality: quality);
+                    quality: quality, concurrentLives: _takeovers.ActiveCount);
                 next.AdaptiveQuality = AdaptiveOf(videoSetting, quality);
 
                 var previous = session;
@@ -1232,7 +1235,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                     _frames.PathOf(videoKey),
                     output: program.Output,
                     quality: quality,
-                    alwaysSound: true);
+                    alwaysSound: true, concurrentLives: _takeovers.ActiveCount);
 
                 var previous = session;
                 session = next;
@@ -1351,7 +1354,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                     previewPath: _frames.PathOf(videoKey),
                     output: program.Output,
                     quality: quality,
-                    alwaysSound: true);
+                    alwaysSound: true, concurrentLives: _takeovers.ActiveCount);
                 next.AdaptiveQuality = AdaptiveOf(setting, quality);
 
                 var previous = session;

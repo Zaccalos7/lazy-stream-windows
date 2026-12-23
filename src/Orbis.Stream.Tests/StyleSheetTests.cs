@@ -17,7 +17,8 @@ public sealed partial class StyleSheetTests : IClassFixture<ApplicationFixture>
     private static readonly IReadOnlyDictionary<string, string[]> Owned =
         new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["composer"] = ["/orbis/mainLive", "/orbis/mainLayout", "/orbis/mainPreview"],
+            ["composer"] = ["/orbis/mainLive", "/orbis/mainLayout", "/orbis/mainPreview", "/orbis/mainRecord"],
+            ["record"] = ["/orbis/mainRecord"],
             ["scenes"] = ["/orbis/mainLive", "/orbis/mainPreview"],
             ["preview"] = ["/orbis/mainPreview"],
             ["meters"] = ["/orbis/mainTaskManager"],
@@ -52,6 +53,7 @@ public sealed partial class StyleSheetTests : IClassFixture<ApplicationFixture>
     [InlineData("/orbis/mainLive")]
     [InlineData("/orbis/mainLiveHistory")]
     [InlineData("/orbis/mainLayout")]
+    [InlineData("/orbis/mainRecord")]
     [InlineData("/orbis/mainSetting")]
     [InlineData("/orbis/mainTaskManager")]
     [InlineData("/orbis/manual")]
@@ -76,6 +78,7 @@ public sealed partial class StyleSheetTests : IClassFixture<ApplicationFixture>
     [InlineData("/orbis/mainLive")]
     [InlineData("/orbis/mainLayout")]
     [InlineData("/orbis/mainPreview")]
+    [InlineData("/orbis/mainRecord")]
     [InlineData("/orbis/mainTaskManager")]
     [InlineData("/orbis/mainLiveHistory")]
     [InlineData("/orbis/mainMenu")]

@@ -1,0 +1,138 @@
+@page "/orbis/mainRecord"
+@model MainRecordModel
+@using System.Globalization
+@{
+    ViewData["Title"] = T["record"];
+    var state = Model.State;
+    string Elapsed(long ms)
+    {
+        var span = TimeSpan.FromMilliseconds(Math.Max(0, ms));
+        return span.TotalHours >= 1
+            ? span.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
+            : span.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+    }
+    string Size(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024d:0.0} KB");
+        if (bytes < 1024L * 1024 * 1024) return string.Create(CultureInfo.InvariantCulture, $"{bytes / (1024d * 1024):0.0} MB");
+        return string.Create(CultureInfo.InvariantCulture, $"{bytes / (1024d * 1024 * 1024):0.00} GB");
+    }
+    var hasFeedback = !state.IsRecording && (!string.IsNullOrWhiteSpace(state.LastSavedPath) || !string.IsNullOrWhiteSpace(state.LastError));
+    var feedbackError = !state.IsRecording && !string.IsNullOrWhiteSpace(state.LastError);
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/composer.css" />
+    <link rel="stylesheet" href="/css/record.css" />
+}
+<div class="page-header">
+    <div style="display: flex; align-items: center; gap: 1rem;">
+        <a class="btn subtle icon-only" href="/orbis/mainMenu" title="@T["back"]" aria-label="@T["back"]"><i class="icon">&#xE72B;</i></a>
+        <div>
+            <h1>@T["record"]</h1>
+            <p class="subtitle">@T["recordDescription"]</p>
+        </div>
+    </div>
+</div>
+
+<div data-record-root
+     data-record-active="@(state.IsRecording ? "1" : "0")"
+     data-default-folder="@state.DefaultOutputFolder"
+     data-w-ok="@T["success"]"
+     data-w-ko="@T["error"]"
+     data-w-saved="@T["recordingSavedIn"]"
+     data-w-failed="@T["recordingFailed"]"
+     data-w-stopping="@T["recordingStopping"]"
+     data-w-stop="@T["stopRecording"]">
+
+    <section class="card record-banner" data-record-banner hidden="@(!state.IsRecording)" aria-live="polite">
+        <div class="record-banner-status">
+            <span class="record-dot" aria-hidden="true"></span>
+            <strong>@T["recordingInProgress"]</strong>
+            <span class="record-meta">
+                <span data-record-elapsed>@Elapsed(state.ElapsedMilliseconds)</span>
+                <span>·</span>
+                <span data-record-size>@Size(state.FileSizeBytes)</span>
+                <span>·</span>
+                <span data-record-format>@(state.Width > 0 ? $"{state.Width}×{state.Height} · {state.FrameRate.ToString("0.##", CultureInfo.InvariantCulture)} fps" : "")</span>
+            </span>
+        </div>
+        <div class="record-banner-path">
+            <span class="caption record-path truncate" data-record-output title="@state.OutputPath">@state.OutputPath</span>
+            <button type="button" class="btn danger" data-record-stop>
+                <i class="icon">&#xE71A;</i><span data-record-stop-label>@T["stopRecording"]</span>
+            </button>
+        </div>
+    </section>
+
+    <div class="card record-feedback @(feedbackError ? "is-error" : "is-success")"
+         data-record-feedback
+         role="status"
+         hidden="@(!hasFeedback)">
+        <i class="icon" data-record-feedback-icon>@Html.Raw(feedbackError ? "&#xEA39;" : "&#xE73E;")</i>
+        <p data-record-feedback-text>
+            @if (feedbackError)
+            {
+                @string.Format(T["recordingFailed"], state.LastError)
+            }
+            else if (!string.IsNullOrWhiteSpace(state.LastSavedPath))
+            {
+                @string.Format(T["recordingSavedIn"], state.LastSavedPath)
+            }
+        </p>
+        <button type="button" class="btn subtle icon-only" data-record-feedback-dismiss
+                title="@T["close"]" aria-label="@T["close"]"><i class="icon">&#xE711;</i></button>
+    </div>
+
+    <partial name="_SceneComposer" model="new SceneComposerModel(null, Layout: false, Record: true)" />
+</div>
+
+<dialog class="dialog" id="record-save-dialog" data-busy-host aria-labelledby="record-save-title">
+    <form data-record-form>
+        <div class="dialog-head">
+            <h2 class="grow" id="record-save-title">@T["recordSaveTitle"]</h2>
+            <button type="button" class="btn subtle icon-only" data-record-close
+                    commandfor="record-save-dialog" command="close"
+                    title="@T["cancel"]" aria-label="@T["cancel"]"><i class="icon">&#xE711;</i></button>
+        </div>
+        <div class="dialog-body" data-say-here>
+            <p class="muted" style="margin-bottom: 14px;">@T["recordSaveHint"]</p>
+            <label class="field dropzone">
+                <span>@T["recordOutputFolder"]</span>
+                <span class="composer-file-row">
+                    <input class="input" name="outputFolder" required value="@state.DefaultOutputFolder"
+                           data-drop-path data-default-folder="@state.DefaultOutputFolder" />
+                    <button type="button" class="btn" data-browse-folder>@T["recordBrowseFolder"]</button>
+                </span>
+                <div class="record-folder-actions">
+                    <button type="button" class="btn subtle" data-record-default-folder>
+                        <i class="icon">&#xE8B7;</i><span>@T["recordUseDefaultFolder"]</span>
+                    </button>
+                </div>
+            </label>
+            <div class="form-grid" style="margin-top: 12px;">
+                <label class="field">
+                    <span>@T["recordFileName"]</span>
+                    <span class="record-filename-row">
+                        <input class="input" name="fileName" maxlength="100" placeholder="@T["recordFileNamePlaceholder"]" />
+                        <span class="caption">.mp4</span>
+                    </span>
+                </label>
+                <label class="field">
+                    <span>@T["recordFrameRate"]</span>
+                    <select class="input" name="frameRate">
+                        <option value="30" selected>30 fps</option>
+                        <option value="60">60 fps</option>
+                    </select>
+                </label>
+            </div>
+        </div>
+        <div class="dialog-footer">
+            <span class="spinner" data-while="busy" title="@T["loading"]"></span>
+            <button type="submit" class="btn accent" data-record-confirm><i class="icon">&#xE7C8;</i>@T["startRecording"]</button>
+            <button type="button" class="btn" data-record-close commandfor="record-save-dialog" command="close">@T["cancel"]</button>
+        </div>
+    </form>
+</dialog>
+
+<script src="/js/record.js" defer></script>

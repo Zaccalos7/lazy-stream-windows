@@ -108,6 +108,9 @@ public sealed class YouTubeAirWatch : BackgroundService
             {
                 try
                 {
+                    // Keep checking after a stop until the last tracked run has expired.
+                    if (_state.IsEmpty && _sessions.ActiveCount == 0) continue;
+
                     await CheckAsync(stoppingToken).ConfigureAwait(false);
                 }
                 catch (Exception problem) when (problem is not OperationCanceledException)

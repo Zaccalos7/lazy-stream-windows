@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "Het dashboard",
-      "body": "Het huis van Orbis Stream: van hieruit bereik je livebeheer, voorbeeld, layouts, geschiedenis en instellingen.",
+      "body": "Maak een scène, ga live of neem een video op.",
       "steps": [
-        "Open een kaart om een sectie binnen te gaan.",
-        "Dezelfde gebieden zijn altijd één klik weg in de balk links."
+        "Cinematic Dark markeert de belangrijkste acties in paars. Op mobiel vind je meer opties in Menu.",
+        "De onderste balk toont LIVE, REC, CPU, fps, bitrate en verloren frames."
       ],
       "figure": "dashboard",
-      "callout": "Open een kaart om dat gebied binnen te gaan."
+      "callout": "Livestream starten   ·   Opnemen"
+    },
+    {
+      "id": "record",
+      "title": "Een video opnemen",
+      "body": "Sla een scène als MP4 op zonder live te gaan.",
+      "steps": [
+        "Voeg een video, scherm of camera toe. Controleer geluid en resolutie.",
+        "Kies de map, eventueel een naam en 30 of 60 fps. Bevestig de opname.",
+        "Controleer REC en de bestandsgrootte. Stop en wacht op de bevestiging."
+      ],
+      "figure": "record",
+      "callout": "Kom hier terug om de opname te stoppen en op te slaan."
     },
     {
       "id": "startLive",

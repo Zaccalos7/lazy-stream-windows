@@ -225,6 +225,7 @@ else
                     }
                 </div>
                 <p class="caption" data-platform-notice role="status" hidden></p>
+                <progress class="preview-progress" data-preview-progress max="1" value="0" hidden aria-label="@T["livePreviewTitle"]"></progress>
                 <div class="preview-bar">
                     <div class="preview-id">
                         <strong class="truncate">@live.VideoName</strong>
@@ -276,13 +277,19 @@ else
                                         title="@T["volumeMute"]" aria-label="@T["volumeMute"]" aria-pressed="false"><i class="icon">&#xE995;</i></button>
                                 <div class="mixer-main">
                                     <span class="mixer-name truncate" title="@source.Name">@source.Name</span>
+                                    <span class="vu" aria-hidden="true"></span>
                                     <span class="mixer-track">
                                         <input type="range" min="0" max="@LivePreviewService.MaximumVolume" step="5"
                                                value="@source.Volume" data-volume="@source.Pkid" aria-label="@source.Name" />
                                     </span>
                                 </div>
+                                <span class="mixer-meter"><span data-peak>– dB</span>
                                 <button type="button" class="mixer-value" data-volume-reset="@source.Pkid"
-                                        title="@T["volumeReset"]" aria-label="@T["volumeReset"]"><output data-volume-value="@source.Pkid">@source.Volume%</output></button>
+                                        title="@T["volumeReset"]" aria-label="@T["volumeReset"]"><output data-volume-value="@source.Pkid">@source.Volume%</output></button></span>
+                                <button class="btn subtle icon-only" type="button" data-audio-properties aria-expanded="false"
+                                        aria-label="@T["settings"] · @source.Name"><i class="icon">&#xE713;</i></button>
+                                <div class="mixer-properties" hidden><span class="truncate">@source.Name</span>
+                                    <span>@T["audio"] · <span data-source-gain></span></span></div>
                             </div>
                         }
                     </div>

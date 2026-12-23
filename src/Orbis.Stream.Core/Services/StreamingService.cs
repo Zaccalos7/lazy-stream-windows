@@ -87,9 +87,7 @@ public sealed class StreamingService
         }
 
         var timeStartLive = DateTime.Now;
-        SaveVideoLiveHistory(videoPathFolder, timeStartLive, streamUrl, streamKey, platformStreamName);
-
-        var videoLiveHistory = RetrievedVideoLiveHistorySaved(videoPathFolder, timeStartLive);
+        var videoLiveHistory = SaveVideoLiveHistory(videoPathFolder, timeStartLive, streamUrl, streamKey, platformStreamName);
 
         SaveVideoPaths(videoPathFolder, videoLiveHistory, request.VideoSettingsRecord, channelName);
 
@@ -520,8 +518,7 @@ public sealed class StreamingService
         var source = SceneReference.Of(scene);
 
         var timeStartLive = DateTime.Now;
-        SaveVideoLiveHistory(source, timeStartLive, streamUrl, streamKey, platformStreamName);
-        var videoLiveHistory = RetrievedVideoLiveHistorySaved(source, timeStartLive);
+        var videoLiveHistory = SaveVideoLiveHistory(source, timeStartLive, streamUrl, streamKey, platformStreamName);
 
         // Saved the way a folder start saves it: every row keeps the setting it went on air with, so
         // a play or a restart of this live later reads it from the row and needs nothing else.
@@ -661,28 +658,16 @@ public sealed class StreamingService
         return video;
     }
 
-    private VideoLiveHistoryEntity RetrievedVideoLiveHistorySaved(string videoFileAbsolutePath, DateTime timeStartLive)
-    {
-        var history = _videoLiveHistoryRepository.FindByFolderOfVideoToStreamAndLocalDateTimeStartLive(
-            videoFileAbsolutePath, timeStartLive);
-
-        if (history is null)
-        {
-            _logger.LogError("{Message}", _localizer.PrintMessage("video.history.not.found"));
-            throw new NotFoundCustomException("video.history.not.found");
-        }
-
-        return history;
-    }
-
-    private void SaveVideoLiveHistory(
+    // Two channels can start the same file at the same time. Only the id
+    // returned by this insert unambiguously identifies the new broadcast.
+    private VideoLiveHistoryEntity SaveVideoLiveHistory(
         string videoFileAbsolutePath,
         DateTime zoneIdTime,
         string streamUrl,
         string streamKey,
         string platformStreamingName)
     {
-        _videoLiveHistoryRepository.Insert(new VideoLiveHistoryEntity
+        var history = new VideoLiveHistoryEntity
         {
             UserName = CurrentUserName,
             FolderOfVideoToStream = videoFileAbsolutePath,
@@ -690,7 +675,9 @@ public sealed class StreamingService
             StreamUrl = streamUrl,
             StreamKey = streamKey,
             PlatformStreamName = platformStreamingName
-        });
+        };
+        history.Pkid = _videoLiveHistoryRepository.Insert(history);
+        return history;
     }
 
     /// <summary>

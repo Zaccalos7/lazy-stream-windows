@@ -25,7 +25,14 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
 
     private readonly long _startedTicks = Environment.TickCount64;
 
+    internal EncoderMeters Meters { get; }
+    internal long SentBytes => _segment?.Relay.BytesSent ?? _relay?.BytesSent ?? Interlocked.Read(ref _bytesOnAir);
+    internal long PublishStart => _segment?.Relay.OnAirSinceTicks ?? OnAirSinceTicks;
+    internal IReadOnlyList<FfmpegCompositionItem> MixerInputs { get; private set; } = [];
+
     private readonly Process _process;
+    private readonly LiveEncoderPool.Lease? _encoderLease;
+    internal int EncoderId => _process.Id;
     private readonly Process? _sender;
     private readonly FlvPacedRelay? _relay;
     private readonly RelaySegment? _segment;
@@ -58,8 +65,11 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         StreamPlatformProfile profile,
         ILogger logger,
         RelaySegment? segment = null,
-        LiveOutput? liveOutput = null)
+        LiveOutput? liveOutput = null,
+        LiveEncoderPool.Lease? lease = null)
     {
+        _encoderLease = lease;
+        Meters = lease?.Owner.Meters ?? new EncoderMeters();
         _process = process;
         _sender = sender;
         _relay = relay;
@@ -78,12 +88,12 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         InputPath = inputPath;
         Probe = probe;
         Output = output;
-        _standardError = profile.Diagnostics
-            ? FfmpegProcessLog.ReadAsync(process.StandardError, logger, profile.Name, "encoder", outputUrl)
-            : ReadToEndAsync(process.StandardError);
-        _senderError = sender is null ? null : profile.Diagnostics
-            ? FfmpegProcessLog.ReadAsync(sender.StandardError, logger, profile.Name, "sender", outputUrl)
-            : ReadToEndAsync(sender.StandardError);
+        // Drain both streams for the whole broadcast, retaining only a bounded
+        // tail even on platforms without per-line diagnostics.
+        var diagnostics = profile.Diagnostics ? logger : null;
+        _standardError = lease?.Owner.Error ?? FfmpegProcessLog.ReadAsync(process.StandardError, diagnostics, profile.Name, "encoder", outputUrl, Meters);
+        _senderError = sender is null ? null
+            : FfmpegProcessLog.ReadAsync(sender.StandardError, diagnostics, profile.Name, "sender", outputUrl);
 
         // Nothing else reads what ffmpeg writes on its standard output, and the pipe it writes
         // <c>-progress</c> into is small: a session that left it alone would block ffmpeg itself.
@@ -327,7 +337,8 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         StreamPlatformProfile? profile = null,
         LiveOutput? output = null,
         EncoderQuality? quality = null,
-        bool alwaysSound = false)
+        bool alwaysSound = false,
+        int concurrentLives = 1)
     {
         // The platform is read off the ingest; a caller may name it, which is how a relay is
         // exercised against a file on disk.
@@ -339,10 +350,14 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         // (TikTok) has that picture stood up, whatever the first file was.
         var own = FfmpegCommandBuilder.ResolveOutput(setting, probe);
         var frame = profile.UniformFormat ? output?.Pin(profile.Orient(FfmpegCommandBuilder.FrameOfLive(setting, own))) : null;
-        var arguments = FfmpegCommandBuilder.Build(
-            new FfmpegStreamRequest(
-                inputPath, outputUrl, probe, setting, resumeFrom, previewPath, profile, quality, frame, BitrateOf(setting, output), alwaysSound));
-        var session = Launch(locator, videoPkid, inputPath, outputUrl, arguments, probe, frame ?? own, resumeFrom, profile, logger, output);
+        var request = new FfmpegStreamRequest(inputPath, outputUrl, probe, setting, resumeFrom, previewPath,
+            profile, quality, frame, BitrateOf(setting, output), alwaysSound);
+        var arguments = FfmpegCommandBuilder.Build(request, concurrentLives);
+        var key = output?.Encoders is not null && profile.UsesRelay
+            ? LiveEncoderPool.Key(concurrentLives == 1 ? arguments : FfmpegCommandBuilder.Build(request),
+                previewPath is not null, [inputPath]) : null;
+        var session = Launch(locator, videoPkid, inputPath, outputUrl, arguments, probe, frame ?? own, resumeFrom,
+            profile, logger, output, key, previewPath is not null);
         session.Measure(setting, profile);
         return session;
     }
@@ -369,7 +384,8 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         StreamPlatformProfile? profile = null,
         LiveOutput? output = null,
         EncoderQuality? quality = null,
-        bool alwaysSound = false)
+        bool alwaysSound = false,
+        int concurrentLives = 1)
     {
         profile ??= output?.Profile ?? StreamPlatformProfile.For(outputUrl);
 
@@ -384,9 +400,15 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         var webpInputs = WebpOverlayInputs.Prepare(items);
         try
         {
-            var arguments = FfmpegCommandBuilder.BuildComposition(new FfmpegCompositionRequest(
+            var request = new FfmpegCompositionRequest(
                 webpInputs.Items, outputUrl, setting, canvasWidth, canvasHeight, canvasFrameRate, resumeFrom, duration, previewPath, profile, quality, frame,
-                BitrateOf(setting, output), alwaysSound));
+                BitrateOf(setting, output), alwaysSound);
+            var arguments = FfmpegCommandBuilder.BuildComposition(request, concurrentLives);
+            // Never replay captured screen, camera or microphone data from before a channel started.
+            var key = output?.Encoders is not null && profile.UsesRelay
+                && items.All(item => item.Kind is SourceKind.File or SourceKind.Overlay)
+                ? LiveEncoderPool.Key(concurrentLives == 1 ? arguments : FfmpegCommandBuilder.BuildComposition(request),
+                    previewPath is not null, webpInputs.Items.Select(item => item.Target)) : null;
 
             var mediaOutput = frame ?? new MediaOutput(canvasWidth, canvasHeight, frameRate);
             var sound = FfmpegCommandBuilder.CarriesSound(items);
@@ -397,7 +419,9 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
             var probe = new MediaProbeResult(
                 canvasWidth, canvasHeight, frameRate, sound, sound ? 2 : 0, duration?.TotalSeconds ?? 0);
 
-            var session = Launch(locator, videoPkid, SceneDescriptionOf(items), outputUrl, arguments, probe, mediaOutput, resumeFrom, profile, logger, output);
+            var session = Launch(locator, videoPkid, SceneDescriptionOf(items), outputUrl, arguments, probe,
+                mediaOutput, resumeFrom, profile, logger, output, key, previewPath is not null);
+            session.MixerInputs = items;
             session._webpInputs = webpInputs;
             session.Measure(setting, profile);
             return session;
@@ -441,10 +465,34 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         TimeSpan resumeFrom,
         StreamPlatformProfile profile,
         ILogger logger,
-        LiveOutput? liveOutput = null)
+        LiveOutput? liveOutput = null,
+        string? encoderKey = null,
+        bool preview = false)
     {
         if (liveOutput is not null && profile.UsesRelay)
         {
+            if (encoderKey is not null && liveOutput.Encoders is { } pool)
+            {
+                var lease = pool.Acquire(encoderKey, liveOutput, videoPkid, preview, path =>
+                {
+                    var command = arguments.ToArray();
+                    // The last output of both file and scene commands is the optional JPEG.
+                    if (path is not null) command[^1] = path;
+                    return StartProcess(locator, command, redirectInput: false, inputPath);
+                }, logger);
+                try
+                {
+                    var subscription = liveOutput.Attach(lease.Source);
+                    return new FfmpegStreamingSession(lease.Owner.Process, null, null, videoPkid, inputPath, probe,
+                        output, resumeFrom, outputUrl, profile, logger, subscription, liveOutput, lease);
+                }
+                catch
+                {
+                    _ = lease.ReleaseAsync();
+                    throw;
+                }
+            }
+
             var sharedEncoder = StartProcess(locator, arguments, redirectInput: false, inputPath);
             RelaySegment segment;
             try
@@ -522,6 +570,10 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
     private static Process StartProcess(
         FfmpegToolLocator locator, IReadOnlyList<string> arguments, bool redirectInput, string inputPath)
     {
+        // A relay encoder already writes FLV on stdout. Multiplex numeric progress
+        // with diagnostics on stderr and leave every publisher pipe untouched.
+        if (!redirectInput && arguments.Contains("pipe:1") && !arguments.Contains("-progress"))
+            arguments = ["-progress", "pipe:2", "-stats_period", "1", .. arguments];
         var startInfo = locator.CreateStartInfo(locator.FfmpegPath, arguments);
         startInfo.RedirectStandardInput = redirectInput;
 
@@ -558,6 +610,7 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         {
             while (await process.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
             {
+                Meters.Accept(line);
                 if (TryRead(line, timeKey, out var microseconds) && microseconds >= 0)
                 {
                     var position = _resumedFromMilliseconds + microseconds / 1000;
@@ -682,6 +735,28 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         var segment = _segment!;
         await Task.WhenAny(segment.ReadCompletion, segment.Relay.Completion).WaitAsync(cancellationToken).ConfigureAwait(false);
 
+        if (_encoderLease is { } lease)
+        {
+            // A broken publisher or a detached segment must never wait for sibling channels.
+            if (segment.Relay.Completion.IsCompleted && !segment.Relay.Completion.IsCompletedSuccessfully) return 1;
+            if (segment.Detached) return 0;
+            if (!lease.Source.AtEnd)
+            {
+                // A failed reader leaves a gap. Discard its pending packets before
+                // reconnecting from the last published position.
+                if (lease.Source.Overrun) _output!.Abort();
+                return 1;
+            }
+            try
+            {
+                return await lease.Owner.Exit.WaitAsync(EncoderGrace, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                return 1;
+            }
+        }
+
         using (var grace = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
         {
             grace.CancelAfter(EncoderGrace);
@@ -713,7 +788,9 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
     /// </summary>
     public async Task<string> ReadErrorAsync()
     {
-        var encoder = await _standardError.ConfigureAwait(false);
+        var encoder = _encoderLease?.Source.Overrun == true ? "Destination fell behind the shared FLV buffer."
+            : _encoderLease is { } lease && !lease.Owner.Exit.IsCompleted ? string.Empty
+            : await _standardError.ConfigureAwait(false);
         if (IsNative || SharesOutput)
         {
             // The ingest's own words (a refused publish, a dropped connection) come first.
@@ -780,20 +857,7 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         return key.Length < 8 ? text : text.Replace(key, "****", StringComparison.Ordinal);
     }
 
-    /// <summary>Drains a pipe of the process: a disposed process throws instead of ending the read.</summary>
-    private static async Task<string> ReadToEndAsync(StreamReader reader)
-    {
-        try
-        {
-            return await reader.ReadToEndAsync().ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException or IOException)
-        {
-            return string.Empty;
-        }
-    }
-
-    /// <summary>Stops the transcode, killing the whole ffmpeg process tree.</summary>
+    /// <summary>Stops this publish. Its encoder exits when the last channel leaves.</summary>
     public async Task StopAsync()
     {
         if (Interlocked.Exchange(ref _stopRequested, 1) == 1)
@@ -843,6 +907,7 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         }
 
         _segment!.Detach();
+        if (_encoderLease is not null) return _encoderLease.ReleaseAsync();
         KillQuietly(_process);
         return WaitQuietlyAsync(_process);
     }
@@ -865,6 +930,11 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
     private async Task KillAllAsync()
     {
         _segment?.Detach();
+        if (_encoderLease is not null)
+        {
+            await _encoderLease.ReleaseAsync().ConfigureAwait(false);
+            return;
+        }
         KillQuietly(_process);
 
         // Natively this also closes the RTMP connection, which unblocks a write stuck on a full
@@ -889,7 +959,7 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         }
     }
 
-    private static void KillQuietly(Process process)
+    internal static void KillQuietly(Process process)
     {
         try
         {
@@ -906,6 +976,13 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (_encoderLease is not null)
+        {
+            await KillEncoderAsync().ConfigureAwait(false);
+            _webpInputs?.Dispose();
+            return;
+        }
+
         try
         {
             await KillEncoderAsync().ConfigureAwait(false);

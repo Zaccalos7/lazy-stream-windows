@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "Il pannello",
-      "body": "La casa di Orbis Stream: da qui raggiungi la gestione delle dirette, l'anteprima, i layout, la cronologia e le impostazioni.",
+      "body": "Crea una scena, vai in diretta o registra un video sul tuo PC.",
       "steps": [
-        "Apri una scheda per entrare in una sezione.",
-        "Le stesse aree sono sempre a un clic di distanza nella barra a sinistra."
+        "Il tema Cinematic Dark evidenzia le azioni principali in viola. Su mobile, apri Menu per trovare le altre sezioni.",
+        "La barra in basso mostra i tempi LIVE e REC, CPU, fps, bitrate e fotogrammi persi. Il punto corallo indica un’attività in corso."
       ],
       "figure": "dashboard",
-      "callout": "Apri una scheda per entrare in quell'area."
+      "callout": "L’indicatore di rete è verde sotto l’1% di fotogrammi persi, ambra dall’1 al 5% e rosso oltre il 5% o se la connessione cade."
+    },
+    {
+      "id": "record",
+      "title": "Registrare un video",
+      "body": "Registra una scena in MP4 senza avviare una diretta. Puoi usare un layout salvato o comporre una nuova scena.",
+      "steps": [
+        "Apri Registra e aggiungi un video, uno schermo o una videocamera. Controlla l’audio e la risoluzione. Usa il lucchetto per bloccare la posizione di un livello.",
+        "Premi Avvia registrazione, scegli la cartella e, se vuoi, il nome del file. Seleziona 30 o 60 fps e conferma.",
+        "Segui il tempo REC e la dimensione del file. Premi Ferma registrazione e attendi la conferma con il percorso del video."
+      ],
+      "figure": "record",
+      "callout": "Puoi cambiare pagina mentre registri. Torna in Registra per fermare e salvare il video."
     },
     {
       "id": "startLive",
@@ -78,7 +90,7 @@
         "Apri il scene deck o ferma la diretta da qui."
       ],
       "figure": "preview",
-      "callout": "La diretta in onda, mentre viene inviata."
+      "callout": "Nel mixer la barra misura i picchi prima del mix. Il giallo inizia a −9 dB e il rosso oltre −2 dB. La tacca resta sul picco per 1,25 secondi. L’ingranaggio mostra il guadagno."
     },
     {
       "id": "layouts",

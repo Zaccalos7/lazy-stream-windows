@@ -27,11 +27,6 @@ public sealed class BackgroundTaskExecutor : IAsyncDisposable
         _corePoolSize = Math.Max(1, corePoolSize);
         _maxPoolSize = Math.Max(_corePoolSize, maxPoolSize);
         _queueCapacity = Math.Max(1, queueCapacity);
-
-        for (var index = 0; index < _corePoolSize; index++)
-        {
-            StartWorker();
-        }
     }
 
     public int QueueLength
@@ -60,10 +55,16 @@ public sealed class BackgroundTaskExecutor : IAsyncDisposable
     public void Execute(Action work)
     {
         ArgumentNullException.ThrowIfNull(work);
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
         lock (_sync)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            // Opening the dashboard creates the executor even if no work is submitted.
+            while (_activeWorkers < _corePoolSize)
+            {
+                StartWorker();
+            }
+
             if (_queue.Count >= _queueCapacity && _activeWorkers >= _maxPoolSize)
             {
                 throw new InvalidOperationException(
@@ -73,7 +74,7 @@ public sealed class BackgroundTaskExecutor : IAsyncDisposable
             _queue.Enqueue(new WorkItem(work));
             _items.Release();
 
-            if (_activeWorkers < _corePoolSize || (_queue.Count > 0 && _activeWorkers < _maxPoolSize))
+            if (!_queue.IsEmpty && _activeWorkers < _maxPoolSize)
             {
                 StartWorker();
             }
@@ -119,16 +120,17 @@ public sealed class BackgroundTaskExecutor : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-
         Worker[] workers;
         lock (_sync)
         {
+            if (_disposed) return;
+            _disposed = true;
+            if (_workers.Count == 0)
+            {
+                _items.Dispose();
+                return;
+            }
+
             workers = _workers.ToArray();
         }
 

@@ -34,7 +34,7 @@ public sealed class MessageCatalog
     /// </summary>
     private static readonly Dictionary<string, string> Aliases = new(StringComparer.OrdinalIgnoreCase) { ["tl"] = "fil" };
 
-    private readonly Dictionary<string, PropertiesBundle> _bundles;
+    private readonly Dictionary<string, Lazy<PropertiesBundle>> _bundles;
     private readonly ILogger<MessageCatalog> _logger;
 
     public MessageCatalog(string messagesDirectory, ILogger<MessageCatalog> logger)
@@ -42,7 +42,7 @@ public sealed class MessageCatalog
         ArgumentException.ThrowIfNullOrWhiteSpace(messagesDirectory);
         _logger = logger;
 
-        _bundles = new Dictionary<string, PropertiesBundle>(StringComparer.OrdinalIgnoreCase);
+        _bundles = new Dictionary<string, Lazy<PropertiesBundle>>(StringComparer.OrdinalIgnoreCase);
         if (!Directory.Exists(messagesDirectory))
         {
             _logger.LogWarning("Messages directory {Directory} not found: messages fall back to the code", messagesDirectory);
@@ -54,11 +54,11 @@ public sealed class MessageCatalog
             var path = Path.Combine(messagesDirectory, $"messages_{language}.properties");
             if (File.Exists(path))
             {
-                _bundles[language] = PropertiesBundle.Load(path);
+                _bundles[language] = new Lazy<PropertiesBundle>(() => PropertiesBundle.Load(path));
             }
         }
 
-        _logger.LogInformation("Loaded message bundles: {Languages}", string.Join(", ", _bundles.Keys));
+        _logger.LogInformation("Available message bundles: {Languages}", string.Join(", ", _bundles.Keys));
     }
 
     public IReadOnlyCollection<string> SupportedLanguages => _bundles.Keys;
@@ -109,14 +109,14 @@ public sealed class MessageCatalog
         var language = ResolveLanguage(requestedLanguage);
         arguments ??= [];
 
-        if (_bundles.TryGetValue(language, out var bundle) && bundle.TryGetValue(code, out var pattern))
+        if (_bundles.TryGetValue(language, out var bundle) && bundle.Value.TryGetValue(code, out var pattern))
         {
             return MessageFormatter.Format(pattern, arguments);
         }
 
         if (language != DefaultLanguage
             && _bundles.TryGetValue(DefaultLanguage, out var fallback)
-            && fallback.TryGetValue(code, out var fallbackPattern))
+            && fallback.Value.TryGetValue(code, out var fallbackPattern))
         {
             return MessageFormatter.Format(fallbackPattern, arguments);
         }

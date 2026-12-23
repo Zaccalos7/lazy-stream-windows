@@ -121,6 +121,11 @@ public partial class App : Application
 
         try
         {
+            if (_host.Services.GetService(typeof(RecordingService)) is RecordingService recording)
+            {
+                await recording.StopAsync().ConfigureAwait(false);
+            }
+
             if (_host.Services.GetService(typeof(StreamingSessionRegistry)) is StreamingSessionRegistry sessions)
             {
                 await sessions.StopAllAsync().ConfigureAwait(false);

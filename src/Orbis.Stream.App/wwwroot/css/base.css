@@ -7,7 +7,7 @@
 html, body { height: 100%; margin: 0; }
 
 body {
-  font: 13px/1.4 var(--font);
+  font: 14px/1.5 var(--font);
   letter-spacing: -0.01em;
   color: var(--text);
   background: var(--bg);
@@ -20,13 +20,14 @@ a { color: var(--accent-text); text-decoration: none; }
 .icon {
   font-family: var(--icons);
   font-style: normal;
+  font-weight: 400;
   font-size: 15px;
   line-height: 1;
   display: inline-block;
   speak: never;
 }
 
-::selection { background: rgba(0, 122, 255, 0.2); }
+::selection { background: rgb(108 92 231 / 35%); }
 
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -35,7 +36,7 @@ a { color: var(--accent-text); text-decoration: none; }
 
 /* ---------- Type ---------- */
 
-h1 { font: 700 24px/30px var(--font-display); letter-spacing: -0.02em; margin: 0; }
+h1 { font: 720 28px/34px var(--font-display); letter-spacing: -0.02em; margin: 0; }
 h2 { font: 600 18px/24px var(--font-display); letter-spacing: -0.015em; margin: 0 0 10px; }
 h3 { font: 600 13px/18px var(--font); letter-spacing: -0.01em; margin: 0; }
 
@@ -52,3 +53,4 @@ h3 { font: 600 13px/18px var(--font); letter-spacing: -0.01em; margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }

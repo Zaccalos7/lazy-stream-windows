@@ -63,7 +63,9 @@ public sealed class UiText
     public static bool IsRightToLeft(string? language) =>
         language is not null && RightToLeftLanguages.Contains(language);
 
-    private static readonly FrozenDictionary<string, FrozenDictionary<string, string>> Bundles = Load();
+    private static readonly FrozenDictionary<string, Lazy<FrozenDictionary<string, string>>> Bundles =
+        Languages.ToFrozenDictionary(language => language.Code,
+            language => new Lazy<FrozenDictionary<string, string>>(() => Load(language.Code)), StringComparer.Ordinal);
 
     private readonly Localizer _localizer;
 
@@ -82,23 +84,16 @@ public sealed class UiText
     }
 
     public string this[string key] =>
-        Bundles[Language].TryGetValue(key, out var text) || Bundles[FallbackLanguage].TryGetValue(key, out text)
+        Bundles[Language].Value.TryGetValue(key, out var text) || Bundles[FallbackLanguage].Value.TryGetValue(key, out text)
             ? text
             : key;
 
     public static bool IsSupported(string? language) => language is not null && Bundles.ContainsKey(language);
 
-    private static FrozenDictionary<string, FrozenDictionary<string, string>> Load()
+    private static FrozenDictionary<string, string> Load(string code)
     {
-        var assembly = typeof(UiText).Assembly;
-        var bundles = new Dictionary<string, FrozenDictionary<string, string>>(StringComparer.Ordinal);
-        foreach (var language in Languages)
-        {
-            using var stream = assembly.GetManifestResourceStream($"Ui.ui.{language.Code}.json")
-                ?? throw new InvalidOperationException($"Missing embedded resource Ui.ui.{language.Code}.json");
-            bundles[language.Code] = JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!.ToFrozenDictionary();
-        }
-
-        return bundles.ToFrozenDictionary();
+        using var stream = typeof(UiText).Assembly.GetManifestResourceStream($"Ui.ui.{code}.json")
+            ?? throw new InvalidOperationException($"Missing embedded resource Ui.ui.{code}.json");
+        return JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!.ToFrozenDictionary();
     }
 }

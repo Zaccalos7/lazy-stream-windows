@@ -7,7 +7,9 @@ dialog.dialog {
   padding: 0;
   overflow: hidden;
   color: var(--text);
-  background: var(--panel-solid);
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--stroke-strong);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-dialog);

@@ -1,4 +1,5 @@
 @inject Orbis.Stream.Core.Services.LiveChangeNotifier Changes
+@inject Orbis.Stream.Core.Services.RecordingService Recording
 @{
     var path = Context.Request.Path.Value ?? string.Empty;
     string? Current(params string[] pages) =>
@@ -9,7 +10,7 @@
 <html lang="@T.Language" dir="@(UiText.IsRightToLeft(T.Language) ? "rtl" : "ltr")" data-initializing="@T["initializing"]" data-app-version="@AppInfo.Current.Version" data-update-available-dialog-text="@T["updateAvailableDialogText"]">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>@(ViewData["Title"] is string title ? $"{title} – Orbis Stream" : "Orbis Stream")</title>
     <link rel="icon" href="/favicon.ico" />
     
@@ -38,6 +39,7 @@
 </head>
 <body>
 <div class="shell">
+    <button type="button" class="drawer-dismiss" aria-label="@T["close"]" tabindex="-1"></button>
     <nav class="nav" id="orbis-sidebar" aria-label="Orbis Stream">
         <div class="nav-title">
             <button type="button" class="btn subtle icon-only" id="sidebar-toggle" title="Toggle Sidebar" aria-label="Toggle Sidebar" aria-controls="orbis-sidebar" aria-expanded="true"><i class="icon">&#xE700;</i></button>
@@ -54,6 +56,7 @@
             </a>
             <a href="/orbis/mainMenu" aria-current="@Current("mainMenu")"><i class="icon">&#xE80F;</i><span>@T["dashboard"]</span></a>
             <a href="/orbis/mainLiveMenu" aria-current="@Current("mainLiveMenu", "mainLive", "countdown", "mainLiveHistory")"><i class="icon">&#xE714;</i><span>Live</span></a>
+            <a href="/orbis/mainRecord" aria-current="@Current("mainRecord")"><i class="icon">&#xE7C8;</i><span>@T["record"]</span>@if (Recording.IsRecording) { <span class="nav-record-dot" aria-hidden="true"></span> }</a>
             <a href="/orbis/mainPreview" aria-current="@Current("mainPreview")"><i class="icon">&#xE7F4;</i><span>@T["livePreviewTitle"]</span></a>
             <a href="/orbis/mainLayoutList" aria-current="@Current("mainLayoutList", "mainLayout")"><i class="icon">&#xE8B9;</i><span>@T["layouts"]</span></a>
             <a href="/orbis/mainTaskManager" aria-current="@Current("mainTaskManager")"><i class="icon">&#xE9D9;</i><span>@T["taskManager"]</span></a>
@@ -87,7 +90,7 @@
                         <li>
                             <a href="/orbis/lang/@language.Code" lang="@language.Code" hreflang="@language.Code"
                                aria-current="@(language.Code == T.Language ? "true" : null)">
-                                <img src="~/flags/@language.Flag" alt="" width="22" height="15">
+                                <img src="~/flags/@language.Flag" loading="lazy" alt="" width="22" height="15">
                                 <span>@language.Name</span>
                             </a>
                         </li>
@@ -126,6 +129,22 @@
         </div>
     </main>
 </div>
+
+<nav class="mobile-nav" aria-label="Orbis Stream">
+    <a href="/orbis/mainMenu" aria-current="@Current("mainMenu")"><i class="icon">&#xE80F;</i><span>@T["dashboard"]</span></a>
+    <a href="/orbis/mainLiveMenu" aria-current="@Current("mainLiveMenu","mainLive","mainLiveHistory")"><i class="icon">&#xE714;</i><span>Live</span></a>
+    <a href="/orbis/mainRecord" aria-current="@Current("mainRecord")"><i class="icon">&#xE7C8;</i><span>@T["record"]</span></a>
+    <a href="/orbis/mainPreview" aria-current="@Current("mainPreview")"><i class="icon">&#xE7F4;</i><span>@T["preview"]</span></a>
+    <button type="button" aria-controls="orbis-sidebar" aria-expanded="false" data-mobile-menu><i class="icon">&#xE700;</i><span>Menu</span></button>
+</nav>
+<footer class="studio-status" dir="ltr">
+    <a href="/orbis/mainPreview" data-live-clock>LIVE 00:00:00</a>
+    <a href="/orbis/mainRecord" data-rec-clock>REC 00:00:00</a>
+    <div class="status-stats">
+        <span data-cpu>CPU –</span><span data-fps>– fps</span><span data-kbps>– kb/s</span>
+        <span data-drop>Dropped –</span><span class="status-network" title="@T["liveStatus"]"></span>
+    </div>
+</footer>
 
 <dialog class="dialog" id="update-dialog">
     <form method="dialog">

@@ -9,7 +9,7 @@ internal static class FfmpegProcessLog
     private const int TailLimit = 16_384;
     private const int LineLimit = 4_096;
 
-    public static async Task<string> ReadAsync(StreamReader reader, ILogger logger, string platform, string role, string outputUrl)
+    public static async Task<string> ReadAsync(StreamReader reader, ILogger? logger, string platform, string role, string outputUrl, EncoderMeters? meters = null)
     {
         var tail = new StringBuilder();
         var outputOpened = false;
@@ -17,6 +17,7 @@ internal static class FfmpegProcessLog
         {
             while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line)
             {
+                if (meters?.Accept(line) == true) continue;
                 // Keep connection diagnostics, without filling the log with packet details
                 // for the remaining hours of a successful live.
                 if (line.Contains("Output #0,", StringComparison.Ordinal)) outputOpened = true;
@@ -28,7 +29,7 @@ internal static class FfmpegProcessLog
                 {
                     tail.Remove(0, tail.Length - TailLimit);
                 }
-                if (string.IsNullOrWhiteSpace(safe))
+                if (logger is null || string.IsNullOrWhiteSpace(safe))
                 {
                     continue;
                 }

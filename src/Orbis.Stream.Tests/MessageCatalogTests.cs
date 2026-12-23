@@ -11,6 +11,33 @@ public sealed class MessageCatalogTests
         return new MessageCatalog(directory, NullLogger<MessageCatalog>.Instance);
     }
 
+    [Fact]
+    public void BundlesAreReadOnFirstUseAndReusedAcrossLanguageChanges()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var english = Path.Combine(directory.FullName, "messages_en.properties");
+            var italian = Path.Combine(directory.FullName, "messages_it.properties");
+            File.WriteAllText(english, "hello=Hello");
+            File.WriteAllText(italian, "hello=First");
+            var catalog = new MessageCatalog(directory.FullName, NullLogger<MessageCatalog>.Instance);
+
+            Assert.Contains("it", catalog.SupportedLanguages);
+            Assert.Equal("Hello", catalog.GetMessage("en", "hello"));
+            File.WriteAllText(italian, "hello=Ciao");
+            Assert.Equal("Ciao", catalog.GetMessage("it-IT", "hello"));
+
+            File.WriteAllText(italian, "hello=Changed");
+            Assert.Equal("Hello", catalog.GetMessage("en", "hello"));
+            Assert.Equal("Ciao", catalog.GetMessage("it", "hello"));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("it", "it")]
     [InlineData("it-IT", "it")]

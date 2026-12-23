@@ -74,6 +74,7 @@ public partial class MainWindow : Window
                 _options.WebRootPath,
                 CoreWebView2HostResourceAccessKind.Allow);
             Browser.CoreWebView2.NavigationCompleted += OnNavigationCompleted;
+            StateChanged += (_, _) => UpdateBrowserMemoryTarget();
             Browser.CoreWebView2.NewWindowRequested += OnNewWindowRequested;
             Browser.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
             Browser.CoreWebView2.DocumentTitleChanged += (_, _) =>
@@ -104,12 +105,33 @@ public partial class MainWindow : Window
         }
     }
 
+    // The dashboard only needs its change feed. Keep scripts and connections alive
+    // while letting WebView2 reclaim memory here and in minimized windows.
+    private void UpdateBrowserMemoryTarget()
+    {
+        if (_closed || Browser.CoreWebView2 is not { } browser) return;
+
+        var dashboard = Uri.TryCreate(browser.Source, UriKind.Absolute, out var uri)
+            && uri.AbsolutePath.TrimEnd('/').Equals("/orbis/mainMenu", StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            browser.MemoryUsageTargetLevel = dashboard || WindowState == WindowState.Minimized
+                ? CoreWebView2MemoryUsageTargetLevel.Low
+                : CoreWebView2MemoryUsageTargetLevel.Normal;
+        }
+        catch (NotImplementedException)
+        {
+            // Older WebView2 runtimes do not expose this optional hint.
+        }
+    }
+
     private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         if (e.IsSuccess)
         {
             Browser.Visibility = Visibility.Visible;
             Splash.Visibility = Visibility.Collapsed;
+            UpdateBrowserMemoryTarget();
         }
         else if (Browser.Visibility != Visibility.Visible)
         {
@@ -200,12 +222,10 @@ public partial class MainWindow : Window
         try
         {
             var dialog = new OpenFolderDialog();
-            if (dialog.ShowDialog(this) == true)
-            {
-                // Serialized rather than written by hand, so whatever the path holds the page reads JSON.
-                Browser.CoreWebView2.PostWebMessageAsString(
-                    JsonSerializer.Serialize(new { type = "browseFolder", path = dialog.FolderName }));
-            }
+            var picked = dialog.ShowDialog(this) == true ? dialog.FolderName : null;
+            // Serialized rather than written by hand, so whatever the path holds the page reads JSON.
+            Browser.CoreWebView2.PostWebMessageAsString(
+                JsonSerializer.Serialize(new { type = "browseFolder", path = picked }));
         }
         finally
         {

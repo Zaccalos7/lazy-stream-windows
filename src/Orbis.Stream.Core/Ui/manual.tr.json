@@ -3,13 +3,25 @@
     {
       "id": "dashboard",
       "title": "Panel",
-      "body": "Orbis Stream'in evi: buradan yayın yönetimine, önizlemeye, düzenlere, geçmişe ve ayarlara ulaşırsınız.",
+      "body": "Sahne oluşturun, canlı yayın yapın veya video kaydedin.",
       "steps": [
-        "Bir bölüme girmek için bir kart açın.",
-        "Aynı alanlar soldaki çubukta her zaman bir tık uzakta."
+        "Cinematic Dark önemli işlemleri mor renkle vurgular. Mobilde diğer seçenekler için Menu bölümünü açın.",
+        "Alt çubuk LIVE, REC, CPU, fps, bit hızı ve kayıp kareleri gösterir."
       ],
       "figure": "dashboard",
-      "callout": "O alana girmek için bir kart açın."
+      "callout": "Canlı Yayını Başlat   ·   Kaydet"
+    },
+    {
+      "id": "record",
+      "title": "Video kaydetme",
+      "body": "Canlı yayın yapmadan sahneyi MP4 olarak kaydedin.",
+      "steps": [
+        "Video, ekran veya kamera ekleyin. Sesi ve çözünürlüğü kontrol edin.",
+        "Klasör, isteğe bağlı ad ve 30 veya 60 fps seçip onaylayın.",
+        "REC ve dosya boyutunu izleyin. Kaydı durdurup onayı bekleyin."
+      ],
+      "figure": "record",
+      "callout": "Durdurmak ve kaydetmek için bu sayfaya dönün."
     },
     {
       "id": "startLive",

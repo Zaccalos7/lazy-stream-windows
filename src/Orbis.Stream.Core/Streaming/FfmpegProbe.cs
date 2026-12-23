@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Globalization;
@@ -38,8 +39,11 @@ public sealed record MediaProbeResult(
 public sealed record MediaOutput(int Width, int Height, double FrameRate);
 
 /// <summary>Port of the <c>FFmpegFrameGrabber</c> probing performed before every stream.</summary>
-public sealed class FfmpegProbe
+public sealed class FfmpegProbe : IDisposable
 {
+    // A folder scan, the encoder and other channels can all ask about the same
+    // clip. Cache only metadata, bounded even for very large playlists.
+    private readonly MemoryCache _files = new(new MemoryCacheOptions { SizeLimit = 128 });
     private readonly FfmpegToolLocator _locator;
     private readonly ILogger<FfmpegProbe> _logger;
 
@@ -50,6 +54,43 @@ public sealed class FfmpegProbe
     }
 
     public async Task<MediaProbeResult> ProbeAsync(string inputPath, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var file = Path.IsPathFullyQualified(inputPath) ? new FileInfo(inputPath) : null;
+        if (file is not { Exists: true })
+        {
+            return await ReadProbeAsync(inputPath, cancellationToken).ConfigureAwait(false);
+        }
+
+        var key = (file.FullName, file.Length, file.LastWriteTimeUtc, file.CreationTimeUtc);
+        Lazy<Task<MediaProbeResult>> probe;
+        lock (_files)
+        {
+            probe = _files.GetOrCreate(key, entry =>
+            {
+                entry.SetSize(1).SetAbsoluteExpiration(TimeSpan.FromMinutes(2));
+                return new Lazy<Task<MediaProbeResult>>(() => ReadProbeAsync(file.FullName, CancellationToken.None));
+            })!;
+        }
+
+        // A caller can stop waiting without cancelling another live's probe.
+        try
+        {
+            return await probe.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch when (probe.Value.IsFaulted)
+        {
+            lock (_files)
+            {
+                if (ReferenceEquals(_files.Get(key), probe)) _files.Remove(key);
+            }
+            throw;
+        }
+    }
+
+    public void Dispose() => _files.Dispose();
+
+    private async Task<MediaProbeResult> ReadProbeAsync(string inputPath, CancellationToken cancellationToken)
     {
         string[] arguments = ["-v", "error", "-print_format", "json", "-show_streams", "-show_format", inputPath];
 

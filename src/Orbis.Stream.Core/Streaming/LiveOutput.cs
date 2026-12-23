@@ -66,6 +66,8 @@ public sealed class LiveOutput : IAsyncDisposable
         return new LiveOutput(outputUrl, profile.WithTransport(transport), locator, logger);
     }
 
+    internal LiveEncoderPool? Encoders { get; set; }
+
     public string OutputUrl { get; }
 
     private int _broadcastVerified;
@@ -400,18 +402,17 @@ public sealed class LiveOutput : IAsyncDisposable
     {
         try
         {
-            var errors = Profile.Diagnostics
-                ? await FfmpegProcessLog.ReadAsync(process.StandardError, _logger, Profile.Name, "sender", OutputUrl).ConfigureAwait(false)
-                : (await process.StandardError.ReadToEndAsync().ConfigureAwait(false)).Trim();
+            var errors = await FfmpegProcessLog.ReadAsync(process.StandardError,
+                Profile.Diagnostics ? _logger : null, Profile.Name, "sender", OutputUrl).ConfigureAwait(false);
             if (errors.Length > 0 && !Profile.Diagnostics)
             {
                 // The tail is what matters: ffmpeg says why it stopped last.
                 _logger.LogWarning(
                     "The ffmpeg sender to {Platform} said: {Errors}",
                     Profile.Platform,
-                    FfmpegStreamingSession.RedactStreamKey(errors.Length > 2000 ? errors[^2000..] : errors, OutputUrl));
+                    errors.Length > 2000 ? errors[^2000..] : errors);
             }
-            return FfmpegStreamingSession.RedactStreamKey(errors, OutputUrl);
+            return errors;
         }
         catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException)
         {

@@ -56,6 +56,17 @@ public sealed class FfmpegProcessLogTests
     }
 
     [Fact]
+    public async Task WithoutDiagnosticsTheErrorPipeStillHasABoundedRedactedTail()
+    {
+        var lines = string.Concat(Enumerable.Repeat($"[error] retrying {Url}\n", 1000)) + "last error";
+        using var reader = new StreamReader(new MemoryStream(Encoding.UTF8.GetBytes(lines)));
+        var tail = await FfmpegProcessLog.ReadAsync(reader, null, "Twitch", "encoder", Url);
+        Assert.InRange(tail.Length, 1, 16_384);
+        Assert.EndsWith("last error", tail, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, tail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task SenderKeepsConnectionDebugButDropsPacketDebugAfterOpeningOutput()
     {
         const string url = "rtmps://live-api-s.facebook.com:443/rtmp/FB-private/secret?token=long-private-token";

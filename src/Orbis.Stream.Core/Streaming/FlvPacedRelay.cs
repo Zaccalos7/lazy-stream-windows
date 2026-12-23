@@ -414,15 +414,15 @@ public sealed class FlvPacedRelay
         var completed = false;
         try
         {
-            using var waiter = HybridWaiter.Create();
+            using var waiter = _profile.Pacing == RelayPacing.Relay ? HybridWaiter.Create() : null;
             _logger.LogInformation(
                 "Relay to {Platform}, paced by {Pacing}: preroll {Preroll}s, lead {Lead}s, {Sleeper} wakes {Overshoot:0.###} ms late",
                 _profile.Platform,
                 _profile.Pacing == RelayPacing.Relay ? "the relay" : "the ffmpeg sender",
                 _profile.Preroll.TotalSeconds,
                 _profile.MaxLead.TotalSeconds,
-                waiter.SleeperName,
-                waiter.SleepOvershoot.TotalMilliseconds);
+                waiter?.SleeperName ?? "external clock",
+                waiter?.SleepOvershoot.TotalMilliseconds ?? 0);
 
             // The connection is opened while the encoder starts: neither waits for the other, and
             // the reader queues the first second of the live meanwhile.
@@ -441,6 +441,7 @@ public sealed class FlvPacedRelay
             long? anchor = null;
             long baseTimestamp = 0;
             var lastTarget = 0L;
+            long? lastDispatch = null;
 
             // When the catch-up under way began (stopwatch ticks); null while the live is on time.
             long? catchingUpSince = null;
@@ -452,7 +453,6 @@ public sealed class FlvPacedRelay
             // Paced by the sender, the relay hands every tag over as soon as the sender takes it:
             // the pipe fills at the rate the sender reads, and that is the backpressure the jitter
             // buffer is measured against. A second clock here would only fight the one there.
-            var paced = _profile.Pacing == RelayPacing.Relay;
             var lowLead = Milliseconds(_profile.MaxLead) / 4;
 
             while (NextTag() is { } queued)
@@ -460,7 +460,7 @@ public sealed class FlvPacedRelay
                 var tag = queued.Tag;
                 try
                 {
-                    if (paced && tag.Type != ScriptTag)
+                    if (waiter is not null && tag.Type != ScriptTag)
                     {
                         // The clock starts on the first frame, already Preroll in the past:
                         // everything stamped before Preroll is due at once and goes out in a burst.
@@ -499,6 +499,7 @@ public sealed class FlvPacedRelay
                             // A jump forward of the timestamps: the clock follows it, and this tag is
                             // due now instead of when the jump says.
                             anchor += late;
+                            lastTarget = now;
                             Interlocked.Increment(ref _rebases);
                             _logger.LogInformation(
                                 "The timestamps of the live to {Platform} jumped {Jump:0.0}s ahead: the relay clock followed",
@@ -513,19 +514,6 @@ public sealed class FlvPacedRelay
                         }
                         else
                         {
-                            // A live that is keeping up waits exactly what the frame is owed, and
-                            // nothing here touches that. A live that fell behind waits a
-                            // CatchUpRate-th of it instead, which is the same thing as sending its
-                            // frames CatchUpRate times faster than real time: the shortfall is won
-                            // back over the frames the jitter buffer already holds, and a run of
-                            // frames that would otherwise go out as a burst goes out paced.
-                            //
-                            // Nothing else changes. The clock is not moved and no timestamp is
-                            // rewritten, so the ingest keeps seeing one contiguous timeline,
-                            // arriving slightly fast until it is even again. That is the whole
-                            // difference from moving the clock, which drops the gap instead of
-                            // winning it back, and a viewer reads a dropped gap as a rebuffer.
-                            //
                             // A catch-up is one event, from the frame that is a second late to the
                             // first one on time again: it is counted and logged once, not once a
                             // frame. This thread is the one the frames wait on, and a line a frame
@@ -550,8 +538,16 @@ public sealed class FlvPacedRelay
                                     (now - since) / (double)System.Diagnostics.Stopwatch.Frequency);
                             }
 
-                            waiter.WaitUntil(now + (behind > 0 ? due / CatchUpRate : due), token);
+                            // Wait against the media clock. Adding the whole interval to
+                            // "now" also charges the previous socket write to every packet.
+                            // After a stall, space successive writes at no more than 2x.
+                            var earliest = lastDispatch + due / CatchUpRate;
+                            waiter.WaitUntil(Math.Max(target, earliest ?? target), token);
                         }
+
+                        // Preroll is an intentional burst and must not postpone
+                        // the first packet on the regular clock.
+                        lastDispatch = inPreroll ? null : HybridWaiter.Now;
                     }
 
                     _sink.WriteTag(tag);

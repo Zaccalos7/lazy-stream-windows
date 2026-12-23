@@ -15,7 +15,7 @@ public static class OrbisHost
 
     public static WebApplication Create(OrbisRuntimeOptions options, string[]? args = null)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             Args = args ?? []
         });

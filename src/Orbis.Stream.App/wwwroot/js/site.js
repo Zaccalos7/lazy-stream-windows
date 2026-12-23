@@ -36,7 +36,7 @@ initTheme();
 const watchRows = !!document.querySelector("[data-refresh]");
 const watchStats = !!document.querySelector("[data-stats]");
 const watchLive = !!document.querySelector("[data-preview]");
-const watchList = [watchRows && "rows", watchStats && "stats", watchLive && "live"].filter(Boolean).join(",");
+const watchList = [document.querySelector(".studio-status") && "studio", document.querySelector("[data-mixer]") && "mixer", watchRows && "rows", watchStats && "stats", watchLive && "live"].filter(Boolean).join(",");
 const stream = watchList
   ? new EventSource("/updates?watch=" + watchList + (watchLive ? liveQuery() : ""))
   : null;
@@ -356,6 +356,8 @@ const paintVolume = slider => {
   const shown = preview?.querySelector(`[data-volume-value="${slider.dataset.volume}"]`);
   if (shown) shown.textContent = value + "%";
   if (!row) return;
+  const gain = row.querySelector("[data-source-gain]");
+  if (gain) gain.textContent = value ? (20 * Math.log10(value / 100)).toFixed(1) + " dB" : "−∞ dB";
   row.style.setProperty("--p", String(value / max));
   row.style.setProperty("--mark", String(volumeLoud / max));
   row.dataset.level = volumeLevel(value);
@@ -408,6 +410,11 @@ const paintPreview = state => {
   if (!state.isLive) return;
 
   paintYouTubeVerification(state);
+  const progress = preview.querySelector("[data-preview-progress]");
+  if (progress) {
+    progress.hidden = !state.durationMilliseconds;
+    progress.value = position / Math.max(1, state.durationMilliseconds);
+  }
   setPreviewText("[data-preview-position]", previewClock(position) + " / " + previewClock(state.durationMilliseconds));
   for (const spinner of preview.querySelectorAll("[data-preview-restart]")) spinner.hidden = !state.reconfiguring;
   for (const bar of preview.querySelectorAll("[data-preview-offair]")) bar.hidden = !state.platformOffAir;
@@ -1023,7 +1030,7 @@ window.orbisPickVideo = field => {
 };
 
 document.addEventListener("click", event => {
-  const browseFolderBtn = event.target.closest?.("[data-playlist-browse-folder]");
+  const browseFolderBtn = event.target.closest?.("[data-playlist-browse-folder], [data-browse-folder]");
   if (browseFolderBtn && window.chrome?.webview) {
     const field = browseFolderBtn.parentElement?.querySelector("[data-drop-path]") || browseFolderBtn.closest(".field")?.querySelector("input");
     if (field) {
@@ -1046,7 +1053,12 @@ window.chrome?.webview?.addEventListener("message", event => {
 
   try {
     const payload = JSON.parse(event.data);
-    if (payload.type === "browseFolder" && payload.path) {
+    if (payload.type === "browseFolder") {
+      if (!payload.path) {
+        dropTarget = null;
+        dropZone = null;
+        return;
+      }
       path = payload.path;
     } else {
       return; // Ignore other JSON messages we don't handle here
@@ -1350,4 +1362,95 @@ for (const block of document.querySelectorAll("[data-youtube-preflight]")) {
   };
   form.addEventListener("change", update);
   update();
+}
+
+// Small screens use the same sidebar for secondary actions and language selection.
+const mobileMenu = document.querySelector("[data-mobile-menu]");
+if (mobileMenu) {
+  const shell = document.querySelector(".shell");
+  const small = matchMedia("(max-width: 800px)");
+  const drawer = open => {
+    shell.classList.toggle("drawer-open", open);
+    shell.querySelector(".content").inert = open;
+    mobileMenu.setAttribute("aria-expanded", String(open));
+    if (small.matches) (open ? sidebarButton : mobileMenu).focus();
+  };
+  mobileMenu.addEventListener("click", () => drawer(!shell.classList.contains("drawer-open")));
+  shell.querySelector(".drawer-dismiss").addEventListener("click", () => drawer(false));
+  sidebarButton.addEventListener("click", event => {
+    if (small.matches) { event.stopImmediatePropagation(); drawer(false); }
+  }, true);
+  small.addEventListener("change", () => drawer(false));
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && shell.classList.contains("drawer-open")) drawer(false);
+  });
+}
+
+// Delivery belongs to the selected channel. A changed connection resets the byte counter.
+const studio = document.querySelector(".studio-status");
+if (studio && stream) {
+  const clock = ms => {
+    const seconds = Math.floor((ms || 0) / 1000);
+    return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+      .map(value => String(value).padStart(2, "0")).join(":");
+  };
+  const display = (key, text, active) => {
+    const node = studio.querySelector("[" + key + "]");
+    if (node.textContent !== text) node.textContent = text;
+    if (active !== undefined) node.classList.toggle("active", active);
+  };
+  const network = studio.querySelector(".status-network");
+  let previous;
+  stream.addEventListener("studio", event => {
+    const sample = JSON.parse(event.data);
+    const now = performance.now();
+    const rec = sample.rec != null;
+    display("data-rec-clock", "REC " + clock(sample.rec), rec);
+    display("data-live-clock", "LIVE " + clock(sample.elapsed), sample.active);
+    display("data-cpu", "CPU " + sample.cpu + "%");
+    display("data-fps", (sample.fps?.toFixed(2) ?? "–") + " fps");
+    const rate = sample.active && previous?.start === sample.start && sample.bytes >= previous.bytes
+      ? Math.round((sample.bytes - previous.bytes) * 8 / Math.max(1, now - previous.now)) : "–";
+    display("data-kbps", rate + " kb/s");
+    const total = sample.frames + sample.dropped;
+    const percent = sample.dropped >= 0 && total > 0 ? sample.dropped * 100 / total : null;
+    display("data-drop", "Dropped " + (percent == null ? "–" : sample.dropped + " (" + percent.toFixed(1) + "%)"));
+    network.dataset.health = sample.connected == null ? "" : !sample.connected || percent > 5 ? "bad" : percent >= 1 ? "warn" : "ok";
+    previous = { start: sample.start, bytes: sample.bytes, now };
+  });
+  stream.addEventListener("error", () => {
+    previous = null;
+    network.dataset.health = "bad";
+    display("data-live-clock", "LIVE –", false);
+    display("data-rec-clock", "REC –", false);
+    display("data-kbps", "– kb/s");
+  });
+
+  const meters = Array.from(document.querySelectorAll("[data-volume-row]"), row => ({
+    row, id: row.dataset.volumeRow, peak: -60, until: 0,
+    label: row.querySelector("[data-peak]"), bar: row.querySelector(".vu")
+  }));
+  stream.addEventListener("mixer", event => {
+    const levels = JSON.parse(event.data);
+    const now = performance.now();
+    for (const meter of meters) {
+      const raw = levels[meter.id];
+      const db = Math.max(-60, Math.min(0, raw ?? -60));
+      if (db >= meter.peak || now >= meter.until) {
+        meter.peak = db;
+        meter.until = now + 1250;
+      }
+      meter.bar.style.setProperty("--vu", (db + 60) / .6 + "%");
+      meter.bar.style.setProperty("--peak", (meter.peak + 60) / .6 + "%");
+      meter.label.textContent = (raw == null ? "–" : raw <= -60 ? "−∞" : raw.toFixed(1)) + " dB";
+    }
+  });
+  for (const meter of meters) {
+    const button = meter.row.querySelector("[data-audio-properties]");
+    button.addEventListener("click", () => {
+      const details = meter.row.querySelector(".mixer-properties");
+      details.hidden = !details.hidden;
+      button.setAttribute("aria-expanded", String(!details.hidden));
+    });
+  }
 }

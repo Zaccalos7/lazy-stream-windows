@@ -709,13 +709,16 @@ public static class OrbisEndpoints
             HttpContext context,
             LiveChangeNotifier notifier,
             SystemInfoService systemInfo,
+            StudioStatus studio,
             LivePreviewService preview,
             CancellationToken token) =>
         {
             var watchRows = Watches(context.Request, "rows");
             var watchStats = Watches(context.Request, "stats");
             var watchLive = Watches(context.Request, "live");
-            if (!watchRows && !watchStats && !watchLive)
+            var watchStudio = Watches(context.Request, "studio");
+            var watchMixer = watchLive && Watches(context.Request, "mixer");
+            if (!watchRows && !watchStats && !watchLive && !watchStudio)
             {
                 return Results.Empty;
             }
@@ -740,7 +743,9 @@ public static class OrbisEndpoints
 
             // One timer for both sampled messages: they are both read once a second, and a page
             // watching one of them is not paying for a tick that paints nothing.
-            using var sampler = watchStats || watchLive ? new PeriodicTimer(StatsInterval) : null;
+            using var sampler = watchStats || watchLive || watchStudio
+                ? new PeriodicTimer(watchMixer ? TimeSpan.FromMilliseconds(125) : StatsInterval) : null;
+            var tick = 0;
             var watched = watchLive ? Watched(context.Request) : null;
 
             try
@@ -762,6 +767,8 @@ public static class OrbisEndpoints
                 {
                     await WriteAsync("live", LiveJson(preview, watched)).ConfigureAwait(false);
                 }
+
+                if (watchStudio) await WriteAsync("studio", JsonSerializer.Serialize(studio.Read(watched))).ConfigureAwait(false);
 
                 // Every source is awaited together: a change must not hold back the samples, and a
                 // tick must not be waited for by a page that does not want it. A source nobody
@@ -785,6 +792,16 @@ public static class OrbisEndpoints
                     }
                     else
                     {
+                        if (watchMixer)
+                        {
+                            await WriteAsync("mixer", JsonSerializer.Serialize(studio.Levels(watched))).ConfigureAwait(false);
+                            if (++tick % 8 != 0)
+                            {
+                                sample = sampler!.WaitForNextTickAsync(token).AsTask();
+                                continue;
+                            }
+                        }
+                        if (watchStudio) await WriteAsync("studio", JsonSerializer.Serialize(studio.Read(watched))).ConfigureAwait(false);
                         if (watchStats)
                         {
                             await WriteAsync("stats", StatsJson(systemInfo)).ConfigureAwait(false);

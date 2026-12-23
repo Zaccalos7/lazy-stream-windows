@@ -58,7 +58,10 @@ public sealed record FfmpegCompositionItem(
     /// <summary>How an overlay is opened (see <see cref="OverlayMedia"/>); null for any other kind, and a still for an overlay.</summary>
     OverlayMedia? Overlay = null,
     /// <summary>Optional ffmpeg timeline enable expression (e.g. "between(t,0,10)"); null keeps it on air continuously.</summary>
-    string? TimelineEnable = null);
+    string? TimelineEnable = null)
+{
+    internal int? MixerSourceId { get; init; }
+}
 
 /// <summary>
 /// What makes a light copy (see <see cref="FfmpegCommandBuilder.BuildProxy"/>): the GPU decoder or
@@ -461,7 +464,7 @@ public static class FfmpegCommandBuilder
         var movingInputs = pictures.Count(p => !p.item.Kind.IsOverlay() || p.item.Overlay is { Loop: true });
         var threads = FfmpegThreads.For(Environment.ProcessorCount, concurrentLives, movingInputs,
             request.Frame ?? new MediaOutput(canvasWidth, canvasHeight, frameRate));
-        var arguments = GlobalArguments(relay, profile is { Diagnostics: true }, threads.Filters);
+        var arguments = GlobalArguments(relay, profile is { Diagnostics: true } || items.Any(item => item.MixerSourceId.HasValue), threads.Filters);
 
         // Who keeps the time of the canvas. A capture device does, whenever there is one: it
         // produces frames in real time, and the files are read at their own rate to stay in step
@@ -1016,7 +1019,14 @@ public static class FfmpegCommandBuilder
             var level = volume == 100
                 ? string.Empty
                 : string.Create(CultureInfo.InvariantCulture, $",volume={Number(volume / 100d)}");
-            graph.Append(CultureInfo.InvariantCulture, $"[{index}:a]asetpts=PTS-STARTPTS{level}[sound{index}];");
+            graph.Append(CultureInfo.InvariantCulture, $"[{index}:a]asetpts=PTS-STARTPTS{level}");
+            if (items[index].MixerSourceId.HasValue)
+            {
+                // Measure after gain, before mixing. Group samples on the meter branch
+                // only, so the encoder sees the original audio frames and timestamps.
+                graph.Append(CultureInfo.InvariantCulture, $",asplit=2[sound{index}][vu{index}];[vu{index}]asetnsamples=n=4800:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,ametadata@orbis{index}=print:key=lavfi.astats.Overall.Peak_level,anullsink;");
+            }
+            else graph.Append(CultureInfo.InvariantCulture, $"[sound{index}];");
         }
 
         if (contributors.Count == 1)

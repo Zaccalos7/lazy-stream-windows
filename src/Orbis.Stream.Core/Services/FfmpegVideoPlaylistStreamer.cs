@@ -895,7 +895,7 @@ public sealed class FfmpegVideoPlaylistStreamer : IVideoPlaylistStreamer
                         row.AudioEnabled && !silent.Contains(row),
                         row.SourceKind == SourceKind.File && inputs[row].HardwareDecoding,
                         row.Volume,
-                        overlays.GetValueOrDefault(row)))
+                        overlays.GetValueOrDefault(row)) { MixerSourceId = row.AudioEnabled && !silent.Contains(row) ? row.Pkid : null })
                     .ToList();
 
                 if (_takeovers.ActiveOverlayOf(videoLiveHistoryPkid) is { } activeOverlay)

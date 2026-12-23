@@ -38,7 +38,7 @@ internal sealed class LiveEncoderPool(LivePreviewFrames frames)
             if (reader is null)
             {
                 var path = preview ? frames.NewEncoderPath() : null;
-                encoder = new Encoder(start(path), path, output, logger);
+                encoder = new Encoder(start(path), path, output, logger, new EncoderMeters());
                 _available[key] = encoder;
                 reader = encoder.Flv.Subscribe()!;
             }
@@ -76,14 +76,15 @@ internal sealed class LiveEncoderPool(LivePreviewFrames frames)
         }
     }
 
-    internal sealed class Encoder(Process process, string? preview, LiveOutput output, ILogger logger)
+    internal sealed class Encoder(Process process, string? preview, LiveOutput output, ILogger logger, EncoderMeters meters)
     {
+        internal EncoderMeters Meters { get; } = meters;
         internal Process Process { get; } = process;
         internal string? Preview { get; } = preview;
         internal SharedFlv Flv { get; } = new(process.StandardOutput.BaseStream);
         internal HashSet<LiveOutput> Outputs { get; } = [];
         internal Task<string> Error { get; } = FfmpegProcessLog.ReadAsync(process.StandardError,
-            output.Profile.Diagnostics ? logger : null, output.Profile.Name, "encoder", output.OutputUrl);
+            output.Profile.Diagnostics ? logger : null, output.Profile.Name, "encoder", output.OutputUrl, meters);
         internal Task<int> Exit { get; } = ExitCodeAsync(process);
 
         private static async Task<int> ExitCodeAsync(Process encoder)

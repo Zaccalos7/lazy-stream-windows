@@ -411,9 +411,10 @@
       return;
     }
 
+    if (locked(target)) return;
     const taken = scene.items.find(item => sameSource(item, option));
     if (taken) {
-      if (taken.uid === target.uid) {
+      if (locked(taken) || taken.uid === target.uid) {
         select(taken.uid);
         return;
       }

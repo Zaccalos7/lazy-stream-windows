@@ -287,3 +287,17 @@
 .btn.live-indicator.is-checking .platform-mark { color: currentColor; }
 .youtube-checks summary { cursor: pointer; font-weight: 600; }
 .youtube-checks li { margin-block: 0.65rem; }
+
+.mixer-row { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; }
+.mixer-row .mixer-mute .icon { font-size: 24px; }
+.mixer-meter { display: grid; gap: 6px; justify-items: end; font: 12px var(--font); font-variant-numeric: tabular-nums; }
+.mixer-properties { grid-column: 2 / -1; display: flex; justify-content: space-between; gap: 8px; color: var(--text-2); font-size: 12px; }
+.vu { position: relative; background: var(--canvas); height: 6px; border-radius: 2px; overflow: hidden; direction: ltr; }
+.vu::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--green) 85%, var(--amber) 85% 96.667%, var(--live) 96.667%); clip-path: inset(0 calc(100% - var(--vu,0%)) 0 0); transition: clip-path 110ms linear; }
+.vu::after { content: ''; position: absolute; inset: 0 auto 0 calc(var(--peak,0%) - 2px); width: 2px; background: var(--ice); }
+.preview-progress { width: 100%; height: 4px; appearance: none; transition: height .2s; }
+.preview-progress:hover { height: 8px; }
+.preview-progress::-webkit-progress-bar { background: #232631; border-radius: 8px; }
+.preview-progress::-webkit-progress-value { background: var(--accent); border-radius: 8px; }
+.preview-player-controls { padding: 16px 12px 12px; background: linear-gradient(to top, rgba(13,14,18,.92), transparent); border-radius: 10px; }
+.preview-player-controls .btn.subtle { color: var(--ice); }

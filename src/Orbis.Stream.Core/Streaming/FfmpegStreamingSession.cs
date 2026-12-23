@@ -25,6 +25,11 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
 
     private readonly long _startedTicks = Environment.TickCount64;
 
+    internal EncoderMeters Meters { get; }
+    internal long SentBytes => _segment?.Relay.BytesSent ?? _relay?.BytesSent ?? Interlocked.Read(ref _bytesOnAir);
+    internal long PublishStart => _segment?.Relay.OnAirSinceTicks ?? OnAirSinceTicks;
+    internal IReadOnlyList<FfmpegCompositionItem> MixerInputs { get; private set; } = [];
+
     private readonly Process _process;
     private readonly LiveEncoderPool.Lease? _encoderLease;
     internal int EncoderId => _process.Id;
@@ -64,6 +69,7 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         LiveEncoderPool.Lease? lease = null)
     {
         _encoderLease = lease;
+        Meters = lease?.Owner.Meters ?? new EncoderMeters();
         _process = process;
         _sender = sender;
         _relay = relay;
@@ -85,7 +91,7 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         // Drain both streams for the whole broadcast, retaining only a bounded
         // tail even on platforms without per-line diagnostics.
         var diagnostics = profile.Diagnostics ? logger : null;
-        _standardError = lease?.Owner.Error ?? FfmpegProcessLog.ReadAsync(process.StandardError, diagnostics, profile.Name, "encoder", outputUrl);
+        _standardError = lease?.Owner.Error ?? FfmpegProcessLog.ReadAsync(process.StandardError, diagnostics, profile.Name, "encoder", outputUrl, Meters);
         _senderError = sender is null ? null
             : FfmpegProcessLog.ReadAsync(sender.StandardError, diagnostics, profile.Name, "sender", outputUrl);
 
@@ -415,6 +421,7 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
 
             var session = Launch(locator, videoPkid, SceneDescriptionOf(items), outputUrl, arguments, probe,
                 mediaOutput, resumeFrom, profile, logger, output, key, previewPath is not null);
+            session.MixerInputs = items;
             session._webpInputs = webpInputs;
             session.Measure(setting, profile);
             return session;
@@ -563,6 +570,10 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
     private static Process StartProcess(
         FfmpegToolLocator locator, IReadOnlyList<string> arguments, bool redirectInput, string inputPath)
     {
+        // A relay encoder already writes FLV on stdout. Multiplex numeric progress
+        // with diagnostics on stderr and leave every publisher pipe untouched.
+        if (!redirectInput && arguments.Contains("pipe:1") && !arguments.Contains("-progress"))
+            arguments = ["-progress", "pipe:2", "-stats_period", "1", .. arguments];
         var startInfo = locator.CreateStartInfo(locator.FfmpegPath, arguments);
         startInfo.RedirectStandardInput = redirectInput;
 
@@ -599,6 +610,7 @@ public sealed class FfmpegStreamingSession : IAsyncDisposable
         {
             while (await process.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
             {
+                Meters.Accept(line);
                 if (TryRead(line, timeKey, out var microseconds) && microseconds >= 0)
                 {
                     var position = _resumedFromMilliseconds + microseconds / 1000;

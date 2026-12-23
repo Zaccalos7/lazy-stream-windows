@@ -449,7 +449,7 @@ public sealed class RecordingService : IAsyncDisposable
 
         var invalid = Path.GetInvalidFileNameChars();
         var cleaned = new string(rawBase
-            .Select(ch => ch is '/' or '\\' || invalid.Contains(ch) ? '_' : ch)
+            .Select(ch => ch is '/' or '\\' or ':' or '*' or '?' or '"' or '<' or '>' or '|' || invalid.Contains(ch) ? '_' : ch)
             .ToArray())
             .Trim(' ', '.');
 

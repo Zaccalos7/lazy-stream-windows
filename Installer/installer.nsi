@@ -205,7 +205,7 @@ Section "FFmpeg (included, works offline)" SecFfmpeg
   File "${FFMPEGDIR}\*"
   SetOutPath "$INSTDIR"
 
-  DetailPrint "FFmpeg 9.0.2 (GPL, release/9.0) installed in $INSTDIR\ffmpeg"
+  DetailPrint "FFmpeg 9.1 (GPL, release/9.1) installed in $INSTDIR\ffmpeg"
   WriteRegStr HKCU "${REGKEY}" "Ffmpeg" "$INSTDIR\ffmpeg\ffmpeg.exe"
 SectionEnd
 !else

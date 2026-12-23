@@ -14,7 +14,7 @@ The application is a native rewrite of the original Java Spring Boot + JCEF proj
 - **Frontend**: ASP.NET Core Razor Pages rendered on the server (`src/Orbis.Stream.Core/Pages`),
   styled like Windows 11 (Fluent 2 colors, Segoe UI Variable, Segoe Fluent Icons, light/dark
   theme following the system). One stylesheet and one small script, no JavaScript framework.
-- **Streaming**: FFmpeg encodes each broadcast, with direct delivery or a paced relay depending on the destination.
+- **Streaming**: FFmpeg can encode once for several compatible broadcasts. Delivery is direct or through a paced relay depending on the destination.
 - **Persistence**: SQLite (`stream.db`), created and migrated on startup.
 
 ## Requirements
@@ -220,10 +220,19 @@ on every sample of the push channel.
 3. When an encoder starts, Orbis sets decoder, filter and x264 thread counts based on available
    processors, active broadcasts, moving sources and output format. Explicit encoder thread
    settings take precedence. Starting another channel leaves running encoders uninterrupted.
-4. Each channel has its own encoder and upload. On supported platforms the relay keeps the
+4. Channels with compatible relay outputs automatically share one encoder and preview when
+   starting the same file or file-based scene at the same playback position. The effective
+   FFmpeg options must match, including audio, scaling, overlays, bitrate and keyframes.
+   YouTube and Facebook can share when configured alike. The YouTube standby is independent.
+   Capture devices and direct custom outputs keep their own encoders.
+5. The relay can replay the beginning for another channel for up to 15 seconds or 16 MiB of
+   encoded data, whichever comes first. Later starts use a new encoder. The shared buffer
+   is capped at 32 MiB per encoder. A channel that falls outside it can reconnect independently.
+   Changing settings, stopping or switching a channel leaves the others running.
+6. Each channel has its own upload. On supported platforms the relay keeps the
    connection open between playlist items. The native publisher schedules packets against
    their timestamps. When the FFmpeg sender handles pacing, the relay follows its read rate.
-5. `PUT /live/stop-live?videoLivePkid=` stops the selected broadcast. A file that plays to
+7. `PUT /live/stop-live?videoLivePkid=` stops the selected broadcast. A file that plays to
    completion ends in the `ENDED` state.
 
 ### YouTube startup and diagnostics

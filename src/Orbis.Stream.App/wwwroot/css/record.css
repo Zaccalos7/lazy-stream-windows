@@ -1,0 +1,114 @@
+/* Orbis Stream — local recording banner, save destination modal, and status feedback. */
+
+.record-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-left: 3px solid var(--critical);
+  background: var(--critical-bg);
+}
+.record-banner[hidden] { display: none; }
+
+.record-banner-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.record-banner-status strong {
+  font: 600 13px/18px var(--font-display);
+  color: var(--text);
+}
+
+.record-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--critical);
+  box-shadow: 0 0 0 4px var(--critical-bg);
+  animation: record-pulse 1.4s ease-in-out infinite;
+}
+@keyframes record-pulse {
+  50% { opacity: 0.4; transform: scale(0.9); }
+}
+
+.record-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.record-banner-path {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+.record-path {
+  max-width: 380px;
+  overflow-wrap: anywhere;
+}
+
+.record-feedback {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-left: 3px solid var(--accent);
+}
+.record-feedback[hidden] { display: none; }
+.record-feedback.is-success {
+  border-left-color: var(--success);
+  background: var(--success-bg);
+}
+.record-feedback.is-error {
+  border-left-color: var(--critical);
+  background: var(--critical-bg);
+}
+.record-feedback .icon {
+  flex: none;
+  font-size: 16px;
+  color: var(--accent);
+}
+.record-feedback.is-success .icon { color: var(--success); }
+.record-feedback.is-error .icon { color: var(--critical); }
+.record-feedback p {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.record-folder-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: 2px;
+}
+
+.record-filename-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.record-filename-row .input {
+  flex: 1;
+  min-width: 0;
+}
+.record-filename-row .caption {
+  flex: none;
+  font-weight: 600;
+  color: var(--text-2);
+}
